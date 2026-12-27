@@ -140,7 +140,7 @@ namespace CP_SDK_BS.Game
         /// <param name="p_SceneTransitionType">Scene transition type</param>
         /// <param name="p_Object">Transition object</param>
         /// <param name="p_DiContainer">Container</param>
-        private static void OnMenuSceneLoadedFresh(SceneTransitionType p_SceneTransitionType, ScenesTransitionSetupDataSO p_Object, DiContainer p_DiContainer)
+        private static void OnMenuSceneLoadedFresh(SceneTransitionType p_SceneTransitionType, ScenesTransitionSetupData p_Object, DiContainer p_DiContainer)
         {
 #if DEBUG_SCENES || DEBUG
             CP_SDK.ChatPlexSDK.Logger?.Error("====== [SDK.Game][Logic.OnMenuSceneLoadedFresh] ======");
@@ -196,7 +196,7 @@ namespace CP_SDK_BS.Game
                                 break;
 
                             case LevelType.Multiplayer:
-                                Patches.PStandardLevelScenesTransitionSetupDataSO.RestoreLevelData(LevelData);
+                                Patches.PMultiplayerLevelScenesTransitionSetupDataSO.RestoreLevelData(LevelData);
                                 break;
                         }
                     }
