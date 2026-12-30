@@ -420,7 +420,9 @@ namespace CP_SDK_BS.UI
             Cover = Game.Levels.GetDefaultPackCover();
             ClearDifficultyStats();
         }
-
+        /// <summary>
+        /// Clear difficulty stats
+        /// </summary>
         private void ClearDifficultyStats()
         {
             Time = -1f;
@@ -889,6 +891,12 @@ namespace CP_SDK_BS.UI
                     OnActiveDifficultyChanged.Invoke(new BeatmapKey(l_LevelID, GameplayType.BeatSaber, SelectedBeatmapCharacteristicSO.AsEnum(), SelectedBeatmapDifficulty));
             }
         }
+        /// <summary>
+        /// Refresh difficulty stats from game data
+        /// </summary>
+        /// <param name="p_Level">Level for which to refresh stats</param>
+        /// <param name="p_Key">Key for the beatmap</param>
+        /// <param name="p_SelectionVersion">Selected version of the beatmap</param>
         private async Task RefreshDifficultyStats(BeatmapLevel p_Level, BeatmapKey p_Key, int p_SelectionVersion)
         {
             try
