@@ -34,7 +34,12 @@ namespace CP_SDK_BS.UI
             if (m_SongDetailViewTemplate)
                 return;
 
-            m_SongDetailViewTemplate = GameObject.Instantiate(Resources.FindObjectsOfTypeAll<StandardLevelDetailView>().First(x => x.gameObject.name == "LevelDetail").gameObject);
+            var l_Template = Resources.FindObjectsOfTypeAll<StandardLevelDetailView>()
+                .FirstOrDefault(x => x.gameObject.name == "LevelDetail" && x._beatmapLevelsModel?.levelLoader != null);
+            if (!l_Template)
+                return;
+
+            m_SongDetailViewTemplate = GameObject.Instantiate(l_Template.gameObject);
             m_SongDetailViewTemplate.name = "BSP_SongDetailViewTemplate";
 
             try
@@ -42,9 +47,8 @@ namespace CP_SDK_BS.UI
                 var l_Component = m_SongDetailViewTemplate.GetComponent<StandardLevelDetailView>();
                 if (l_Component)
                 {
-                    var l_Loader = new BeatmapLevelLoader(null, new MockBeatmapDataAssetFileModel(), null, null, new BeatmapLevelLoader.InitData(0));
-                    var l_Packs = new List<PackDefinitionSO>();
-                    l_Component.SetField("_beatmapLevelsModel", new BeatmapLevelsModel(null, l_Loader, null, null, null, l_Packs));
+                    // OnDisable removes the download listener from the injected level model.
+                    l_Component.SetField("_beatmapLevelsModel", l_Template._beatmapLevelsModel);
                     GameObject.DestroyImmediate(l_Component);
                 }
             }
@@ -86,6 +90,9 @@ namespace CP_SDK_BS.UI
         private GameObject                                      m_FavoriteToggle                            = null;
         private BeatmapLevel                                    m_LocalBeatMap                              = null;
         private Game.BeatMaps.MapDetail                         m_BeatMap                                   = null;
+        private readonly List<BeatmapCharacteristicSO>          m_DisplayedCharacteristics                  = new List<BeatmapCharacteristicSO>();
+        private BeatmapKey[]                                    m_LocalDifficulties                         = Array.Empty<BeatmapKey>();
+        private int                                             m_SelectionVersion;
         private BeatmapDifficulty?                              m_LimitedBeatmapDifficulty                  = null;
 
         ////////////////////////////////////////////////////////////////////////////
@@ -229,6 +236,10 @@ namespace CP_SDK_BS.UI
         /// <param name="p_Parent">Parent transform</param>
         public LevelDetail(Transform p_Parent)
         {
+            Init();
+            if (!m_SongDetailViewTemplate)
+                throw new InvalidOperationException("No initialized LevelDetail view was found.");
+
             m_GameObject = GameObject.Instantiate(m_SongDetailViewTemplate, p_Parent);
 
             var l_BSMLObjects     = m_GameObject.GetComponentsInChildren<RectTransform>().Where(x => x.gameObject.name.StartsWith("BSML"));
@@ -395,6 +406,9 @@ namespace CP_SDK_BS.UI
         {
             m_LocalBeatMap = null;
             m_BeatMap = null;
+            m_DisplayedCharacteristics.Clear();
+            m_LocalDifficulties = Array.Empty<BeatmapKey>();
+            ++m_SelectionVersion;
             m_LimitedBeatmapDifficulty = null;
             m_Characteristic = null;
 
@@ -404,6 +418,13 @@ namespace CP_SDK_BS.UI
             Name = "--";
             AuthorNameText = "--";
             Cover = Game.Levels.GetDefaultPackCover();
+            ClearDifficultyStats();
+        }
+        /// <summary>
+        /// Clear difficulty stats
+        /// </summary>
+        private void ClearDifficultyStats()
+        {
             Time = -1f;
             NPS = -1f;
             NJS = -1;
@@ -434,8 +455,12 @@ namespace CP_SDK_BS.UI
                 return false;
             }
 
+            if (!Game.Levels.BeatmapLevel_HasDifficulty(p_BeatMap, p_Characteristic, p_Difficulty))
+                return false;
+
             /// Store beatmap
             m_LocalBeatMap = p_BeatMap;
+            m_DisplayedCharacteristics.Add(p_Characteristic);
             m_LimitedBeatmapDifficulty = p_Difficulty;
 
             /// Display mode
@@ -471,8 +496,14 @@ namespace CP_SDK_BS.UI
 
             /// Display modes
             var l_Characteristics = new List<HMUI.IconSegmentedControl.DataItem>();
-            foreach (var l_Current in p_BeatMap.GetCharacteristics().Distinct())
-                l_Characteristics.Add(new HMUI.IconSegmentedControl.DataItem(l_Current.icon, BGLib.Polyglot.Localization.Get(l_Current.descriptionLocalizationKey)));
+            foreach (var characteristic in p_BeatMap.GetCharacteristics(GameplayType.BeatSaber).Distinct())
+            {
+                if (!Game.Levels.TryGetBeatmapCharacteristicSOBySerializedName(characteristic.SerializedName(), out var info))
+                    continue;
+
+                m_DisplayedCharacteristics.Add(info);
+                l_Characteristics.Add(new HMUI.IconSegmentedControl.DataItem(info.icon, characteristic.LocalizedHint()));
+            }
 
             if (l_Characteristics.Count == 0)
             {
@@ -492,14 +523,6 @@ namespace CP_SDK_BS.UI
             AuthorNameText  = "Mapped by <b><u>" + p_BeatMap.allMappers.FirstOrDefault() + "</b></u>";
             Cover           = p_Cover ?? Game.Levels.GetDefaultPackCover();
             BPM             = p_BeatMap.beatsPerMinute;
-
-            Time        = -1f;
-            NPS         = -1f;
-            NJS         = -1;
-            Offset      = float.NaN;
-            Notes       = -1;
-            Obstacles   = -1;
-            Bombs       = -1;
 
             return true;
         }
@@ -607,6 +630,7 @@ namespace CP_SDK_BS.UI
             {
                 if (Game.Levels.TryGetBeatmapCharacteristicSOBySerializedName(l_Current, out var l_BeatmapCharacteristicSO))
                 {
+                    m_DisplayedCharacteristics.Add(l_BeatmapCharacteristicSO);
                     l_Characteristics.Add(new HMUI.IconSegmentedControl.DataItem(l_BeatmapCharacteristicSO.icon, BGLib.Polyglot.Localization.Get(l_BeatmapCharacteristicSO.descriptionLocalizationKey)));
                 }
             }
@@ -765,51 +789,39 @@ namespace CP_SDK_BS.UI
         /// <param name="index">New selected index</param>
         private void OnCharacteristicChanged(HMUI.SegmentedControl segmentControl, int index)
         {
+            if (index < 0 || index >= m_DisplayedCharacteristics.Count)
+                return;
+
+            SelectedBeatmapCharacteristicSO = m_DisplayedCharacteristics[index];
+
+            string[] l_Difficulties;
             if (m_LocalBeatMap != null)
             {
-                var characs = m_LocalBeatMap.GetCharacteristics().Distinct();
+                var l_Characteristic = SelectedBeatmapCharacteristicSO.AsEnum();
+                m_LocalDifficulties = m_LocalBeatMap.GetBeatmapKeys()
+                    .Where(x => x.gameplayType == GameplayType.BeatSaber && x.characteristic == l_Characteristic
+                             && (!m_LimitedBeatmapDifficulty.HasValue || x.difficulty == m_LimitedBeatmapDifficulty.Value))
+                    .ToArray();
 
-                if (index > characs.Count())
-                    return;
-
-                SelectedBeatmapCharacteristicSO = characs.ElementAt(index);
-
-                List<string> l_Difficulties =
-                    m_LimitedBeatmapDifficulty == null
-                    ?
-                        m_LocalBeatMap.GetBeatmapKeys()
-                            .Where(x => x.beatmapCharacteristic == SelectedBeatmapCharacteristicSO)
-                            .Select(x => Game.Levels.BeatmapDifficultySerializedNameToDifficultyName(x.difficulty.SerializedName())).ToList()
-                    :
-                        new List<string>()
-                        {
-                            Game.Levels.BeatmapDifficultySerializedNameToDifficultyName(((BeatmapDifficulty)m_LimitedBeatmapDifficulty).SerializedName())
-                        }
-                    ;
-                
-
-                m_SongDiffSegmentedControl.SetTexts(l_Difficulties.ToArray());
-                m_SongDiffSegmentedControl.SelectCellWithNumber(l_Difficulties.Count - 1);
-                OnDifficultyChanged(null, l_Difficulties.Count - 1);
+                l_Difficulties = m_LocalDifficulties
+                    .Select(x => Game.Levels.BeatmapDifficultySerializedNameToDifficultyName(x.difficulty.SerializedName()))
+                    .ToArray();
             }
             else if (m_BeatMap != null)
             {
-                var version = m_BeatMap.SelectMapVersion();
-                var characs = version.GetBeatmapCharacteristicSOSerializedNamesInOrder();
-
-                if (index > characs.Count)
-                    return;
-
-                Game.Levels.TryGetBeatmapCharacteristicSOBySerializedName(Game.Levels.SanitizeBeatmapCharacteristicSOSerializedName(characs[index]), out SelectedBeatmapCharacteristicSO);
-
-                List<string> difficulties = new List<string>();
-                foreach (var l_Current in version.GetDifficultiesPerBeatmapCharacteristicSOSerializedName(characs[index]))
-                    difficulties.Add(Game.Levels.BeatmapDifficultySerializedNameToDifficultyName(l_Current.difficulty));
-
-                m_SongDiffSegmentedControl.SetTexts(difficulties.ToArray());
-                m_SongDiffSegmentedControl.SelectCellWithNumber(difficulties.Count - 1);
-                OnDifficultyChanged(null, difficulties.Count - 1);
+                l_Difficulties = m_BeatMap.SelectMapVersion()
+                    .GetDifficultiesPerBeatmapCharacteristicSOSerializedName(SelectedBeatmapCharacteristicSO.serializedName)
+                    .Select(x => Game.Levels.BeatmapDifficultySerializedNameToDifficultyName(x.difficulty))
+                    .ToArray();
             }
+            else
+                return;
+
+            m_SongDiffSegmentedControl.SetTexts(l_Difficulties);
+            if (l_Difficulties.Length > 0)
+                m_SongDiffSegmentedControl.SelectCellWithNumber(l_Difficulties.Length - 1);
+
+            OnDifficultyChanged(null, l_Difficulties.Length - 1);
         }
         /// <summary>
         /// When the difficulty is changed
@@ -818,69 +830,37 @@ namespace CP_SDK_BS.UI
         /// <param name="p_Index">New selected index</param>
         private void OnDifficultyChanged(HMUI.SegmentedControl p_SegmentControl, int p_Index)
         {
+            ++m_SelectionVersion;
+            if (SelectedBeatmapCharacteristicSO == null)
+                return;
+
             if (m_LocalBeatMap != null)
             {
-                var l_Characs = m_LocalBeatMap.GetCharacteristics().Distinct();
-
-                if (m_SongCharacteristicSegmentedControl.selectedCellNumber > l_Characs.Count())
-                    return;
-
-                var l_Difficulties =
-                    m_LimitedBeatmapDifficulty == null
-                    ? 
-                        m_LocalBeatMap.GetBeatmapKeys()
-                            .Where(x => x.beatmapCharacteristic == SelectedBeatmapCharacteristicSO)
-                    :
-                        m_LocalBeatMap.GetBeatmapKeys()
-                            .Where(x => x.beatmapCharacteristic == SelectedBeatmapCharacteristicSO && x.difficulty == m_LimitedBeatmapDifficulty);
-
-                if (p_Index < 0 || p_Index >= l_Difficulties.Count())
+                if (p_Index < 0 || p_Index >= m_LocalDifficulties.Length)
                 {
-                    Time        = -1f;
-                    NPS         = -1f;
-                    NJS         = -1;
-                    Offset      = float.NaN;
-                    Notes       = -1;
-                    Obstacles   = -1;
-                    Bombs       = -1;
+                    ClearDifficultyStats();
                     return;
                 }
 
-                var l_BeatmapKey        = l_Difficulties.ElementAt(p_Index);
-                var l_DifficultyBeatmap = m_LocalBeatMap.GetDifficultyBeatmapData(l_BeatmapKey.beatmapCharacteristic, l_BeatmapKey.difficulty);
+                var l_BeatmapKey        = m_LocalDifficulties[p_Index];
+                var l_DifficultyBeatmap = m_LocalBeatMap.GetDifficultyBeatmapData(in l_BeatmapKey);
+                if (l_DifficultyBeatmap == null)
+                {
+                    ClearDifficultyStats();
+                    return;
+                }
+
+                SelectedBeatmapDifficulty = l_BeatmapKey.difficulty;
 
                 Time            = m_LocalBeatMap.songDuration;
-                NPS             = ((float)l_DifficultyBeatmap.notesCount / (float)m_LocalBeatMap.songDuration);
+                NPS             = m_LocalBeatMap.songDuration > 0 ? l_DifficultyBeatmap.notesCount / m_LocalBeatMap.songDuration : -1f;
                 NJS             = (int)l_DifficultyBeatmap.noteJumpMovementSpeed;
                 Offset          = l_DifficultyBeatmap.noteJumpStartBeatOffset;
                 Notes           = l_DifficultyBeatmap.notesCount;
                 Obstacles       = l_DifficultyBeatmap.obstaclesCount;
                 Bombs           = l_DifficultyBeatmap.bombsCount;
 
-                var localBeatMap = m_LocalBeatMap;
-                _ = Game.Levels.LoadBeatmapLevelDataByLevelID(m_LocalBeatMap.levelID, (beatmapLevel, beatmapLevelData) =>
-                {
-                    if (beatmapLevelData == null || localBeatMap != m_LocalBeatMap)
-                        return;
-
-                    var beatmpDataLoader = Resources.FindObjectsOfTypeAll<StandardLevelDetailView>().FirstOrDefault((x) => x._beatmapDataLoader != null)?._beatmapDataLoader;
-                    if (beatmpDataLoader != null)
-                    {
-                        var task = beatmpDataLoader.LoadBasicBeatmapDataAsync(beatmapLevelData, l_BeatmapKey);
-                        task.ContinueWith((result) =>
-                        {
-                            if (result?.Result == null || localBeatMap != m_LocalBeatMap)
-                                return;
-
-                            var infos = result.Result;
-
-                            NPS = ((float)infos.cuttableNotesCount / (float)m_LocalBeatMap.songDuration);
-                            Notes = infos.cuttableNotesCount;
-                            Obstacles = infos.obstaclesCount;
-                            Bombs = infos.bombsCount;
-                        });
-                    }
-                });
+                _ = RefreshDifficultyStats(m_LocalBeatMap, l_BeatmapKey, m_SelectionVersion);
 
                 if (OnActiveDifficultyChanged != null)
                     OnActiveDifficultyChanged.Invoke(l_BeatmapKey);
@@ -888,21 +868,10 @@ namespace CP_SDK_BS.UI
             else if (m_BeatMap != null)
             {
                 var l_Version = m_BeatMap.SelectMapVersion();
-                var l_Characs = l_Version.GetBeatmapCharacteristicSOSerializedNamesInOrder();
-
-                if (m_SongCharacteristicSegmentedControl.selectedCellNumber > l_Characs.Count)
-                    return;
-
-                var l_Difficulties = l_Version.GetDifficultiesPerBeatmapCharacteristicSOSerializedName(l_Characs[m_SongCharacteristicSegmentedControl.selectedCellNumber]);
+                var l_Difficulties = l_Version.GetDifficultiesPerBeatmapCharacteristicSOSerializedName(SelectedBeatmapCharacteristicSO.serializedName);
                 if (p_Index < 0 || p_Index >= l_Difficulties.Count)
                 {
-                    Time        = -1f;
-                    NPS         = -1f;
-                    NJS         = -1;
-                    Offset      = float.NaN;
-                    Notes       = -1;
-                    Obstacles   = -1;
-                    Bombs       = -1;
+                    ClearDifficultyStats();
                     return;
                 }
 
@@ -919,7 +888,45 @@ namespace CP_SDK_BS.UI
                 Bombs       = l_SelectedBeatmapCharacteristicDifficulty.bombs;
 
                 if (OnActiveDifficultyChanged != null && Game.Levels.TryGetLevelIDFromHash(l_Version.hash, out var l_LevelID))
-                    OnActiveDifficultyChanged.Invoke(new BeatmapKey(l_LevelID, SelectedBeatmapCharacteristicSO, SelectedBeatmapDifficulty));
+                    OnActiveDifficultyChanged.Invoke(new BeatmapKey(l_LevelID, GameplayType.BeatSaber, SelectedBeatmapCharacteristicSO.AsEnum(), SelectedBeatmapDifficulty));
+            }
+        }
+        /// <summary>
+        /// Refresh difficulty stats from game data
+        /// </summary>
+        /// <param name="p_Level">Level for which to refresh stats</param>
+        /// <param name="p_Key">Key for the beatmap</param>
+        /// <param name="p_SelectionVersion">Selected version of the beatmap</param>
+        private async Task RefreshDifficultyStats(BeatmapLevel p_Level, BeatmapKey p_Key, int p_SelectionVersion)
+        {
+            try
+            {
+                IBeatmapLevelData l_Data = null;
+                await Game.Levels.LoadBeatmapLevelDataByLevelID(p_Level.levelID, (_, data) => l_Data = data);
+                if (l_Data == null || !m_GameObject || p_SelectionVersion != m_SelectionVersion)
+                    return;
+
+                var l_Loader = Resources.FindObjectsOfTypeAll<StandardLevelDetailView>()
+                    .FirstOrDefault(x => x._beatmapDataLoader != null)?._beatmapDataLoader;
+                if (l_Loader == null)
+                    return;
+
+                var l_Info = await l_Loader.LoadBasicBeatmapDataAsync(l_Data, p_Key);
+                if (l_Info == null || !m_GameObject || p_SelectionVersion != m_SelectionVersion)
+                    return;
+
+                NPS       = p_Level.songDuration > 0 ? l_Info.cuttableNotesCount / p_Level.songDuration : -1f;
+                Notes     = l_Info.cuttableNotesCount;
+                Obstacles = l_Info.obstaclesCount;
+                Bombs     = l_Info.bombsCount;
+            }
+            catch (OperationCanceledException)
+            {
+                // A newer selection cancelled the pending level load.
+            }
+            catch (Exception l_Exception)
+            {
+                CP_SDK.ChatPlexSDK.Logger.Error(l_Exception);
             }
         }
         /// <summary>
