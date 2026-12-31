@@ -4,22 +4,25 @@ namespace CP_SDK_BS.Game.BeatMaps
 {
     public class MapDifficulty
     {
-        [JsonProperty] public float njs = 0;
-        [JsonProperty] public float offset = 0;
-        [JsonProperty] public int notes = 0;
-        [JsonProperty] public int bombs = 0;
-        [JsonProperty] public int obstacles = 0;
-        [JsonProperty] public float nps = 0;
-        [JsonProperty] public float length = 0;
+        [JsonProperty] public float  njs;
+        [JsonProperty] public float  offset;
+        [JsonProperty] public int    notes;
+        [JsonProperty] public int    bombs;
+        [JsonProperty] public int    obstacles;
+        [JsonProperty] public float  nps;
+        [JsonProperty] public float  length;
         [JsonProperty] public string characteristic = "";
-        [JsonProperty] public string difficulty = "";
-        [JsonProperty] public int events = 0;
-        [JsonProperty] public bool chroma = false;
-        [JsonProperty] public bool me = false;
-        [JsonProperty] public bool ne = false;
-        [JsonProperty] public bool cinema = false;
-        [JsonProperty] public float seconds = 0;
-        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)] public MapParitySummary paritySummary = null;
-        [JsonProperty] public float stars = 0;
+        [JsonProperty] public string difficulty     = "";
+        [JsonProperty] public int    events;
+        [JsonProperty] public bool   chroma;
+        [JsonProperty] public bool   me;
+        [JsonProperty] public bool   ne;
+        [JsonProperty] public bool   cinema;
+        [JsonProperty] public float  seconds;
+
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public MapParitySummary paritySummary;
+
+        [JsonProperty] public float stars;
     }
 }

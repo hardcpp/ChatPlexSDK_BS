@@ -18,14 +18,14 @@
 
     <!-- Plugin Dependencies -->
     <ItemGroup>
-        <DependsOn Include="BSIPA" Version="^4.3.0" />
-        <DependsOn Include="BeatSaberMarkupLanguage" Version="^1.14.4" />
-        <DependsOn Include="SongCore" Version="^3.17.0" />
+        <DependsOn Include="BSIPA" Version="^4.3.0"/>
+        <DependsOn Include="BeatSaberMarkupLanguage" Version="^1.14.4"/>
+        <DependsOn Include="SongCore" Version="^3.17.0"/>
     </ItemGroup>
 
     <!-- Plugin Load Order & Conflicts -->
     <ItemGroup>
-        <ConflictsWith Include="BeatSaberPlusCORE" Version="*" />
+        <ConflictsWith Include="BeatSaberPlusCORE" Version="*"/>
     </ItemGroup>
 
     <PropertyGroup>
@@ -38,8 +38,8 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <OutputCopy Include="$(OutputPath)\$(TargetFileName)" OutputPath="Plugins\$(TargetFileName)" />
-        <OutputCopy Include="$(OutputPath)\$(TargetName).pdb" OutputPath="Plugins\$(TargetName).pdb" />
+        <OutputCopy Include="$(OutputPath)\$(TargetFileName)" OutputPath="Plugins\$(TargetFileName)"/>
+        <OutputCopy Include="$(OutputPath)\$(TargetName).pdb" OutputPath="Plugins\$(TargetName).pdb"/>
     </ItemGroup>
 
 </Project>

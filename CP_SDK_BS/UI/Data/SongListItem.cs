@@ -1,11 +1,17 @@
-﻿using CP_SDK.UI.Data;
-using System;
+﻿using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using CP_SDK_BS.Game;
+using CP_SDK_BS.Game.BeatMaps;
+using CP_SDK;
+using CP_SDK.Misc;
+using CP_SDK.UI.Data;
+using CP_SDK.Unity;
 using UnityEngine;
 using UnityEngine.Networking;
+using Resources = UnityEngine.Resources;
 
 namespace CP_SDK_BS.UI.Data
 {
@@ -14,31 +20,31 @@ namespace CP_SDK_BS.UI.Data
     /// </summary>
     public class SongListItem : IListItem
     {
-        private static Sprite                               m_DefaultCover      = null;
-        private static Dictionary<string, Sprite>           m_CoverCache        = new Dictionary<string, Sprite>();
-        private static Dictionary<string, AudioClip>        m_AudioClipCache    = new Dictionary<string, AudioClip>();
-        private static SongPreviewPlayer                    m_SongPreviewPlayer = null;
-        private static CP_SDK.Misc.FastCancellationToken    m_LoadAudioToken    = new CP_SDK.Misc.FastCancellationToken();
+        private static          Sprite                        m_DefaultCover;
+        private static readonly Dictionary<string, Sprite>    m_CoverCache     = new Dictionary<string, Sprite>();
+        private static readonly Dictionary<string, AudioClip> m_AudioClipCache = new Dictionary<string, AudioClip>();
+        private static          SongPreviewPlayer             m_SongPreviewPlayer;
+        private static readonly FastCancellationToken         m_LoadAudioToken = new FastCancellationToken();
 
         ////////////////////////////////////////////////////////////////////////////
         ////////////////////////////////////////////////////////////////////////////
 
-        private bool                        m_WasInit               = false;
+        private bool m_WasInit;
 
         ////////////////////////////////////////////////////////////////////////////
         ////////////////////////////////////////////////////////////////////////////
 
-        public string                       TitlePrefix         = string.Empty;
-        public Game.BeatMaps.MapDetail      BeatSaver_Map       = null;
-        public BeatmapLevel                 BeatmapLevel        = null;
-        public Sprite                       Cover               = null;
-        public string                       Tooltip             = string.Empty;
-        public SongListController           SongListController  = null;
+        public string             TitlePrefix   = string.Empty;
+        public MapDetail          BeatSaver_Map = null;
+        public BeatmapLevel       BeatmapLevel;
+        public Sprite             Cover;
+        public string             Tooltip            = string.Empty;
+        public SongListController SongListController = null;
 
         ////////////////////////////////////////////////////////////////////////////
         ////////////////////////////////////////////////////////////////////////////
 
-        public bool Invalid => (BeatmapLevel == null && BeatSaver_Map == null);
+        public bool Invalid => BeatmapLevel == null && BeatSaver_Map == null;
 
         ////////////////////////////////////////////////////////////////////////////
         ////////////////////////////////////////////////////////////////////////////
@@ -78,17 +84,17 @@ namespace CP_SDK_BS.UI.Data
 
             if (!m_DefaultCover)
             {
-                var l_GamePrefab = UnityEngine.Resources.FindObjectsOfTypeAll<LevelListTableCell>().FirstOrDefault();
+                LevelListTableCell l_GamePrefab = Resources.FindObjectsOfTypeAll<LevelListTableCell>().FirstOrDefault();
                 if (l_GamePrefab)
                     m_DefaultCover = l_GamePrefab._coverImage?.sprite ?? null;
             }
 
             if (!m_SongPreviewPlayer)
-                m_SongPreviewPlayer = UnityEngine.Resources.FindObjectsOfTypeAll<SongPreviewPlayer>().FirstOrDefault();
+                m_SongPreviewPlayer = Resources.FindObjectsOfTypeAll<SongPreviewPlayer>().FirstOrDefault();
 
             if (BeatmapLevel == null && BeatSaver_Map != null && !BeatSaver_Map.Partial)
             {
-                if (Game.Levels.TryGetBeatmapLevelForHash(GetLevelHash(), out var l_LocalLevel, silentFail: true))
+                if (Levels.TryGetBeatmapLevelForHash(GetLevelHash(), out BeatmapLevel l_LocalLevel, true))
                     BeatmapLevel = l_LocalLevel;
             }
 
@@ -104,51 +110,58 @@ namespace CP_SDK_BS.UI.Data
         /// <returns></returns>
         public string GetLevelID()
         {
-            if (BeatSaver_Map != null
-                && BeatSaver_Map.SelectMapVersion() != null
-                && BeatSaver_Map.SelectMapVersion().hash != null
-                && Game.Levels.TryGetLevelIDFromHash(BeatSaver_Map.SelectMapVersion().hash, out var l_LevelID))
+            if (BeatSaver_Map                         != null
+             && BeatSaver_Map.SelectMapVersion()      != null
+             && BeatSaver_Map.SelectMapVersion().hash != null
+             && Levels.TryGetLevelIDFromHash(BeatSaver_Map.SelectMapVersion().hash, out string l_LevelID))
                 return l_LevelID;
-            else if (BeatmapLevel != null)
+            if (BeatmapLevel != null)
                 return BeatmapLevel.levelID;
 
             return "";
         }
+
         /// <summary>
         /// Get level hash
         /// </summary>
         /// <returns></returns>
         public string GetLevelHash()
         {
-            if (BeatSaver_Map != null && BeatSaver_Map.SelectMapVersion() != null && BeatSaver_Map.SelectMapVersion().hash != null)
+            if (BeatSaver_Map                         != null && BeatSaver_Map.SelectMapVersion() != null &&
+                BeatSaver_Map.SelectMapVersion().hash != null)
                 return BeatSaver_Map.SelectMapVersion().hash.ToUpper();
-            else if (BeatmapLevel != null && Game.Levels.LevelID_IsCustom(BeatmapLevel.levelID) && Game.Levels.TryGetHashFromLevelID(BeatmapLevel.levelID, out var l_Hash))
+            if (BeatmapLevel != null && Levels.LevelID_IsCustom(BeatmapLevel.levelID) &&
+                Levels.TryGetHashFromLevelID(BeatmapLevel.levelID, out string l_Hash))
                 return l_Hash;
 
             return "";
         }
+
         /// <summary>
         /// Get level author name
         /// </summary>
         /// <returns></returns>
         public string GetLevelAuthorName()
         {
-            if (BeatSaver_Map != null && BeatSaver_Map.SelectMapVersion() != null && BeatSaver_Map.SelectMapVersion().hash != null)
+            if (BeatSaver_Map                         != null && BeatSaver_Map.SelectMapVersion() != null &&
+                BeatSaver_Map.SelectMapVersion().hash != null)
                 return BeatSaver_Map.metadata.levelAuthorName;
-            else if (BeatmapLevel != null)
+            if (BeatmapLevel != null)
                 return string.Join(", ", BeatmapLevel.allMappers);
 
             return "<unk>";
         }
+
         /// <summary>
         /// Get level uploader
         /// </summary>
         /// <returns></returns>
         public string GetLevelUploaderName()
         {
-            if (BeatSaver_Map != null && BeatSaver_Map.SelectMapVersion() != null && BeatSaver_Map.SelectMapVersion().hash != null)
+            if (BeatSaver_Map                         != null && BeatSaver_Map.SelectMapVersion() != null &&
+                BeatSaver_Map.SelectMapVersion().hash != null)
                 return BeatSaver_Map.uploader.name;
-            else if (BeatmapLevel != null)
+            if (BeatmapLevel != null)
                 return BeatmapLevel.allMappers.FirstOrDefault();
 
             return "<unk>";
@@ -163,26 +176,30 @@ namespace CP_SDK_BS.UI.Data
         /// <returns></returns>
         public string GetSongName()
         {
-            if (BeatSaver_Map != null && BeatSaver_Map.SelectMapVersion() != null && BeatSaver_Map.SelectMapVersion().hash != null)
+            if (BeatSaver_Map                         != null && BeatSaver_Map.SelectMapVersion() != null &&
+                BeatSaver_Map.SelectMapVersion().hash != null)
                 return BeatSaver_Map.metadata.songName;
-            else if (BeatmapLevel != null )
+            if (BeatmapLevel != null)
                 return BeatmapLevel.songName;
 
             return "<unk>";
         }
+
         /// <summary>
         /// Get song author name
         /// </summary>
         /// <returns></returns>
         public string GetSongAuthorName()
         {
-            if (BeatSaver_Map != null && BeatSaver_Map.SelectMapVersion() != null && BeatSaver_Map.SelectMapVersion().hash != null)
+            if (BeatSaver_Map                         != null && BeatSaver_Map.SelectMapVersion() != null &&
+                BeatSaver_Map.SelectMapVersion().hash != null)
                 return BeatSaver_Map.metadata.songAuthorName;
-            else if (BeatmapLevel != null)
+            if (BeatmapLevel != null)
                 return BeatmapLevel.songAuthorName;
 
             return "<unk>";
         }
+
         /// <summary>
         /// Get song duration in seconds
         /// </summary>
@@ -191,7 +208,7 @@ namespace CP_SDK_BS.UI.Data
         {
             if (BeatSaver_Map != null && !BeatSaver_Map.Partial)
                 return BeatSaver_Map.metadata.duration;
-            else if (BeatmapLevel != null)
+            if (BeatmapLevel != null)
                 return (int)BeatmapLevel.songDuration;
 
             return 0;
@@ -210,27 +227,28 @@ namespace CP_SDK_BS.UI.Data
 
             Init();
 
-            var l_Title         = "";
-            var l_SubTitle      = "";
-            var l_Tooltip       = Tooltip == null ? "" : Tooltip;
-            var l_BPMText       = "";
-            var l_DurationText  = "";
+            string l_Title        = "";
+            string l_SubTitle     = "";
+            string l_Tooltip      = Tooltip == null ? "" : Tooltip;
+            string l_BPMText      = "";
+            string l_DurationText = "";
 
             if ((BeatSaver_Map != null && !BeatSaver_Map.Partial) || BeatmapLevel != null)
             {
-                var l_HaveSong  = Game.Levels.TryGetBeatmapLevelForLevelID(GetLevelID(), out _);
-                var l_Scores    = Game.Levels.GetScoresByLevelID(GetLevelID(), out var l_HaveAnyScore, out var l_HaveAllScores);
+                bool l_HaveSong = Levels.TryGetBeatmapLevelForLevelID(GetLevelID(), out _);
+                Dictionary<BeatmapCharacteristicSO, List<(BeatmapDifficulty, int)>> l_Scores =
+                    Levels.GetScoresByLevelID(GetLevelID(), out bool l_HaveAnyScore, out bool l_HaveAllScores);
 
-                var l_Duration      = GetSongDuration();
-                var l_BPM           = BeatmapLevel != null ? BeatmapLevel.beatsPerMinute                : BeatSaver_Map.metadata.bpm;
+                int   l_Duration = GetSongDuration();
+                float l_BPM      = BeatmapLevel != null ? BeatmapLevel.beatsPerMinute : BeatSaver_Map.metadata.bpm;
 
                 if (l_Scores.Count != 0)
                 {
-                    foreach (var l_Row in l_Scores)
+                    foreach (KeyValuePair<BeatmapCharacteristicSO, List<(BeatmapDifficulty, int)>> l_Row in l_Scores)
                     {
                         l_Tooltip += $"\n{l_Row.Key.serializedName} ";
-                        foreach (var l_SubRow in l_Row.Value)
-                            l_Tooltip += (l_SubRow.Item2 != -1 ? "<color=green>✔</color> " : "<color=red>❌</color> ");
+                        foreach ((BeatmapDifficulty, int) l_SubRow in l_Row.Value)
+                            l_Tooltip += l_SubRow.Item2 != -1 ? "<color=green>✔</color> " : "<color=red>❌</color> ";
                     }
                 }
 
@@ -252,17 +270,22 @@ namespace CP_SDK_BS.UI.Data
 
                 l_TitleBuilder.Append(GetSongName());
 
-                l_Title         = l_TitleBuilder.ToString();
-                l_SubTitle      = $"{GetSongAuthorName()} <#FFFFFF>[<size=85%>{GetLevelAuthorName()}]";
-                l_BPMText       = ((int)l_BPM).ToString();
-                l_DurationText  = l_Duration >= 0.0 ? $"{Math.Floor((double)l_Duration / 60):N0}:{Math.Floor((double)l_Duration % 60):00}" : "--";
+                l_Title    = l_TitleBuilder.ToString();
+                l_SubTitle = $"{GetSongAuthorName()} <#FFFFFF>[<size=85%>{GetLevelAuthorName()}]";
+                l_BPMText  = ((int)l_BPM).ToString();
+                l_DurationText = l_Duration >= 0.0
+                    ? $"{Math.Floor((double)l_Duration / 60):N0}:{Math.Floor((double)l_Duration % 60):00}"
+                    : "--";
             }
             else if (BeatSaver_Map != null && BeatSaver_Map.Partial)
                 l_Title = "Loading from BeatSaver...";
             else
             {
-                l_Title     = "<#FF0000>Invalid song";
-                l_SubTitle  = BeatmapLevel != null && Game.Levels.TryGetHashFromLevelID(BeatmapLevel.levelID, out var l_Hash) ? l_Hash : "";
+                l_Title = "<#FF0000>Invalid song";
+                l_SubTitle =
+                    BeatmapLevel != null && Levels.TryGetHashFromLevelID(BeatmapLevel.levelID, out string l_Hash)
+                        ? l_Hash
+                        : "";
             }
 
             l_SongListCell.Cover.SetSprite(Cover ?? m_DefaultCover);
@@ -299,27 +322,30 @@ namespace CP_SDK_BS.UI.Data
         /// </summary>
         public override void OnSelect()
         {
-            var l_PlayPreviewAudio      = SongListController?.PlayPreviewAudio()   ?? false;
-            var l_PreviewAudioVolume    = SongListController?.PreviewAudioVolume() ?? 0.5f;
+            bool  l_PlayPreviewAudio   = SongListController?.PlayPreviewAudio()   ?? false;
+            float l_PreviewAudioVolume = SongListController?.PreviewAudioVolume() ?? 0.5f;
 
             if (m_SongPreviewPlayer == null || !m_SongPreviewPlayer || !l_PlayPreviewAudio)
                 return;
 
-            if (Game.Levels.TryGetBeatmapLevelForLevelID(GetLevelID(), out var l_LocalSong))
+            if (Levels.TryGetBeatmapLevelForLevelID(GetLevelID(), out BeatmapLevel l_LocalSong))
             {
-                if (m_AudioClipCache.TryGetValue(GetLevelHash(), out var l_AudioClip))
+                if (m_AudioClipCache.TryGetValue(GetLevelHash(), out AudioClip l_AudioClip))
                 {
                     if (m_SongPreviewPlayer.activeAudioClip == l_AudioClip)
                         return;
 
-                    m_SongPreviewPlayer.CrossfadeTo(l_AudioClip, l_PreviewAudioVolume, l_LocalSong.previewStartTime, l_LocalSong.previewDuration, () => { });
+                    m_SongPreviewPlayer.CrossfadeTo(l_AudioClip, l_PreviewAudioVolume, l_LocalSong.previewStartTime,
+                                                    l_LocalSong.previewDuration, () => { });
                 }
                 else
                 {
                     m_LoadAudioToken.Cancel();
 
                     if (l_LocalSong.previewMediaData is FileSystemPreviewMediaData l_FileSystemPreviewMediaData)
-                        CP_SDK.Unity.MTCoroutineStarter.Start(Coroutine_GetAudioAsync(l_FileSystemPreviewMediaData._previewAudioClipPath, l_PreviewAudioVolume));
+                        MTCoroutineStarter.Start(
+                            Coroutine_GetAudioAsync(l_FileSystemPreviewMediaData._previewAudioClipPath,
+                                                    l_PreviewAudioVolume));
                 }
             }
             else
@@ -328,12 +354,12 @@ namespace CP_SDK_BS.UI.Data
                 m_SongPreviewPlayer.CrossfadeToDefault();
             }
         }
+
         /// <summary>
         /// On Unselect
         /// </summary>
         public override void OnUnselect()
         {
-
         }
 
         ////////////////////////////////////////////////////////////////////////////
@@ -356,7 +382,7 @@ namespace CP_SDK_BS.UI.Data
         /// </summary>
         private void LoadLevelCover()
         {
-            if (!Cover && m_CoverCache.TryGetValue(GetLevelHash(), out var l_Cover))
+            if (!Cover && m_CoverCache.TryGetValue(GetLevelHash(), out Sprite l_Cover))
             {
                 if (l_Cover)
                 {
@@ -367,18 +393,17 @@ namespace CP_SDK_BS.UI.Data
                 m_CoverCache.Remove(GetLevelHash());
             }
 
-            if (Game.Levels.TryGetBeatmapLevelForLevelID(GetLevelID(), out var l_LocalSong))
-            {
-                Game.Levels.TryLoadBeatmapLevelCoverAsync(l_LocalSong, (_, p_Sprite) => CoverLoaded(p_Sprite));
-            }
+            if (Levels.TryGetBeatmapLevelForLevelID(GetLevelID(), out BeatmapLevel l_LocalSong))
+                Levels.TryLoadBeatmapLevelCoverAsync(l_LocalSong, (_, p_Sprite) => CoverLoaded(p_Sprite));
             else if (BeatSaver_Map != null)
             {
-                var l_CoverByte = Game.BeatMapsClient.GetCoverImageFromCacheByKey(BeatSaver_Map.id);
+                byte[] l_CoverByte = BeatMapsClient.GetCoverImageFromCacheByKey(BeatSaver_Map.id);
                 if (l_CoverByte != null && l_CoverByte.Length > 0)
                 {
-                    var l_Texture = CP_SDK.Unity.Texture2DU.CreateFromRaw(l_CoverByte);
+                    Texture2D l_Texture = Texture2DU.CreateFromRaw(l_CoverByte);
                     if (l_Texture != null)
-                        CoverLoaded(Sprite.Create(l_Texture, new Rect(0, 0, l_Texture.width, l_Texture.height), new Vector2(0.5f, 0.5f), 100));
+                        CoverLoaded(Sprite.Create(l_Texture, new Rect(0, 0, l_Texture.width, l_Texture.height),
+                                                  new Vector2(0.5f, 0.5f), 100));
                 }
                 else
                 {
@@ -386,18 +411,20 @@ namespace CP_SDK_BS.UI.Data
                     BeatSaver_Map.SelectMapVersion().CoverImageBytes((p_Valid, p_CoverTaskResult) =>
                     {
                         if (p_Valid)
-                            Game.BeatMapsClient.CacheCoverImage(BeatSaver_Map, p_CoverTaskResult);
+                            BeatMapsClient.CacheCoverImage(BeatSaver_Map, p_CoverTaskResult);
 
-                        CP_SDK.Unity.MTMainThreadInvoker.Enqueue(() =>
+                        MTMainThreadInvoker.Enqueue(() =>
                         {
-                            var l_Texture = CP_SDK.Unity.Texture2DU.CreateFromRaw(p_CoverTaskResult);
+                            Texture2D l_Texture = Texture2DU.CreateFromRaw(p_CoverTaskResult);
                             if (l_Texture != null)
-                                CoverLoaded(Sprite.Create(l_Texture, new Rect(0, 0, l_Texture.width, l_Texture.height), new Vector2(0.5f, 0.5f), 100));
+                                CoverLoaded(Sprite.Create(l_Texture, new Rect(0, 0, l_Texture.width, l_Texture.height),
+                                                          new Vector2(0.5f, 0.5f), 100));
                         });
                     });
                 }
             }
         }
+
         /// <summary>
         /// Level cover loaded
         /// </summary>
@@ -409,7 +436,7 @@ namespace CP_SDK_BS.UI.Data
             if (!m_CoverCache.ContainsKey(GetLevelHash()))
                 m_CoverCache.Add(GetLevelHash(), p_Cover);
 
-            if ((Cell is SongListCell l_SongListCell))
+            if (Cell is SongListCell l_SongListCell)
                 l_SongListCell.Cover.SetSprite(Cover ?? m_DefaultCover);
 
             try
@@ -418,8 +445,8 @@ namespace CP_SDK_BS.UI.Data
             }
             catch (Exception l_Exception)
             {
-                CP_SDK.ChatPlexSDK.Logger.Error("[CP_SDK_BS.UI.Data][SongListItem.CoverLoaded] Error:");
-                CP_SDK.ChatPlexSDK.Logger.Error(l_Exception);
+                ChatPlexSDK.Logger.Error("[CP_SDK_BS.UI.Data][SongListItem.CoverLoaded] Error:");
+                ChatPlexSDK.Logger.Error(l_Exception);
             }
         }
 
@@ -434,16 +461,17 @@ namespace CP_SDK_BS.UI.Data
         /// <returns></returns>
         private IEnumerator Coroutine_GetAudioAsync(string p_Path, float p_PreviewAudioVolume)
         {
-            var l_StartSerial = m_LoadAudioToken.Serial;
+            int l_StartSerial = m_LoadAudioToken.Serial;
 
             yield return new WaitForEndOfFrame();
 
             if (m_LoadAudioToken.IsCancelled(l_StartSerial))
                 yield break;
 
-            var l_PathParts = p_Path.Split('/');
-            var l_SafePath  = string.Join("/", l_PathParts.Select(x => x == l_PathParts[0] ? x : Uri.EscapeUriString(x)).ToArray());
-            var l_FinalURL  = "file://" + l_SafePath.Replace("#", "%23");
+            string[] l_PathParts = p_Path.Split('/');
+            string l_SafePath =
+                string.Join("/", l_PathParts.Select(x => x == l_PathParts[0] ? x : Uri.EscapeUriString(x)).ToArray());
+            string l_FinalURL = "file://" + l_SafePath.Replace("#", "%23");
 
             yield return new WaitForEndOfFrame();
 
@@ -451,17 +479,18 @@ namespace CP_SDK_BS.UI.Data
             yield return l_Loader.SendWebRequest();
 
             /// Skip if it's not the menu
-            if (CP_SDK.ChatPlexSDK.ActiveGenericScene != CP_SDK.EGenericScene.Menu)
+            if (ChatPlexSDK.ActiveGenericScene != EGenericScene.Menu)
                 yield break;
 
             if (m_LoadAudioToken.IsCancelled(l_StartSerial))
                 yield break;
 
             if (l_Loader.isNetworkError
-                || l_Loader.isHttpError
-                || !string.IsNullOrEmpty(l_Loader.error))
+             || l_Loader.isHttpError
+             || !string.IsNullOrEmpty(l_Loader.error))
             {
-                CP_SDK.ChatPlexSDK.Logger.Error($"[CP_SDK_BS.UI.Data][SongListItem.Coroutine_GetAudioAsync] Can't load audio! {(!string.IsNullOrEmpty(l_Loader.error) ? l_Loader.error : string.Empty)}");
+                ChatPlexSDK.Logger.Error(
+                    $"[CP_SDK_BS.UI.Data][SongListItem.Coroutine_GetAudioAsync] Can't load audio! {(!string.IsNullOrEmpty(l_Loader.error) ? l_Loader.error : string.Empty)}");
                 yield break;
             }
 
@@ -473,19 +502,21 @@ namespace CP_SDK_BS.UI.Data
 
                 if (l_AudioClip == null)
                 {
-                    CP_SDK.ChatPlexSDK.Logger.Error("[CP_SDK_BS.UI.Data][SongListItem.Coroutine_GetAudioAsync] No audio found");
+                    ChatPlexSDK.Logger.Error(
+                        "[CP_SDK_BS.UI.Data][SongListItem.Coroutine_GetAudioAsync] No audio found");
                     yield break;
                 }
             }
             catch (Exception p_Exception)
             {
-                CP_SDK.ChatPlexSDK.Logger.Error("[CP_SDK_BS.UI.Data][SongListItem.Coroutine_GetAudioAsync] Can't load audio! Exception:");
-                CP_SDK.ChatPlexSDK.Logger.Error(p_Exception);
+                ChatPlexSDK.Logger.Error(
+                    "[CP_SDK_BS.UI.Data][SongListItem.Coroutine_GetAudioAsync] Can't load audio! Exception:");
+                ChatPlexSDK.Logger.Error(p_Exception);
                 yield break;
             }
 
-            var l_RemainingTry  = 15;
-            var l_Waiter        = new WaitForSecondsRealtime(0.1f);
+            int l_RemainingTry = 15;
+            var l_Waiter       = new WaitForSecondsRealtime(0.1f);
 
             while (l_AudioClip.loadState != AudioDataLoadState.Loaded
                 && l_AudioClip.loadState != AudioDataLoadState.Failed)
@@ -500,7 +531,7 @@ namespace CP_SDK_BS.UI.Data
                     yield break;
             }
 
-            if (CP_SDK.ChatPlexSDK.ActiveGenericScene != CP_SDK.EGenericScene.Menu)
+            if (ChatPlexSDK.ActiveGenericScene != EGenericScene.Menu)
                 yield break;
 
             if (m_LoadAudioToken.IsCancelled(l_StartSerial))
@@ -515,11 +546,11 @@ namespace CP_SDK_BS.UI.Data
                     m_AudioClipCache.Add(GetLevelHash(), l_AudioClip);
 
                 if (m_SongPreviewPlayer && m_SongPreviewPlayer.activeAudioClip != l_AudioClip)
-                    m_SongPreviewPlayer.CrossfadeTo(l_AudioClip, p_PreviewAudioVolume, BeatmapLevel.previewStartTime, BeatmapLevel.previewDuration, () => { });
+                    m_SongPreviewPlayer.CrossfadeTo(l_AudioClip, p_PreviewAudioVolume, BeatmapLevel.previewStartTime,
+                                                    BeatmapLevel.previewDuration, () => { });
             }
             catch (Exception)
             {
-
             }
         }
     }

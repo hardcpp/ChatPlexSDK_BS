@@ -1,9 +1,10 @@
-﻿using Newtonsoft.Json;
-using Newtonsoft.Json.Converters;
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
+using CP_SDK;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Converters;
 
 namespace CP_SDK_BS.Game.BeatMaps
 {
@@ -19,14 +20,19 @@ namespace CP_SDK_BS.Game.BeatMaps
     public class MapVersion
     {
         [JsonProperty] public string hash = "";
+
         [JsonConverter(typeof(StringEnumConverter))]
-        [JsonProperty] public EMapVersionStates state =  EMapVersionStates.UNK;
+        [JsonProperty] public EMapVersionStates state = EMapVersionStates.UNK;
+
         [JsonProperty] public string createdAt = "";
-        [JsonProperty] public int sageScore = 0;
-        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)] public MapDifficulty[] diffs = null;
+        [JsonProperty] public int    sageScore;
+
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public MapDifficulty[] diffs;
+
         [JsonProperty] public string downloadURL = "";
-        [JsonProperty] public string coverURL = "";
-        [JsonProperty] public string previewURL = "";
+        [JsonProperty] public string coverURL    = "";
+        [JsonProperty] public string previewURL  = "";
 
         ////////////////////////////////////////////////////////////////////////////
         ////////////////////////////////////////////////////////////////////////////
@@ -37,7 +43,7 @@ namespace CP_SDK_BS.Game.BeatMaps
         /// <returns></returns>
         public List<string> GetBeatmapCharacteristicSOSerializedNamesInOrder()
         {
-            List<string> l_Result = new List<string>();
+            var l_Result = new List<string>();
 
             if (diffs != null)
             {
@@ -50,22 +56,26 @@ namespace CP_SDK_BS.Game.BeatMaps
 
             return l_Result;
         }
+
         /// <summary>
         /// Get all difficulties for a specific BeatmapCharacteristicSO
         /// </summary>
         /// <param name="p_BeatmapCharacteristicSerializedName">Target BeatmapCharacteristicSO serialized name</param>
         /// <returns></returns>
-        public List<MapDifficulty> GetDifficultiesPerBeatmapCharacteristicSOSerializedName(string p_BeatmapCharacteristicSerializedName)
+        public List<MapDifficulty> GetDifficultiesPerBeatmapCharacteristicSOSerializedName(
+            string p_BeatmapCharacteristicSerializedName)
         {
-            List<MapDifficulty> l_Result = new List<MapDifficulty>();
+            var l_Result = new List<MapDifficulty>();
 
             if (diffs != null)
             {
-                var l_BeatmapCharacteristicSOSerializedName = Levels.SanitizeBeatmapCharacteristicSOSerializedName(p_BeatmapCharacteristicSerializedName);
-                foreach (var l_Diff in diffs)
+                string l_BeatmapCharacteristicSOSerializedName =
+                    Levels.SanitizeBeatmapCharacteristicSOSerializedName(p_BeatmapCharacteristicSerializedName);
+                foreach (MapDifficulty l_Diff in diffs)
                 {
-                    if (   !Levels.TryGetBeatmapCharacteristicSOBySerializedName(l_Diff.characteristic, out var l_CharacteristicSO)
-                        || l_CharacteristicSO.serializedName != l_BeatmapCharacteristicSOSerializedName)
+                    if (!Levels.TryGetBeatmapCharacteristicSOBySerializedName(
+                            l_Diff.characteristic, out BeatmapCharacteristicSO l_CharacteristicSO)
+                     || l_CharacteristicSO.serializedName != l_BeatmapCharacteristicSOSerializedName)
                         continue;
 
                     l_Result.Add(l_Diff);
@@ -84,7 +94,7 @@ namespace CP_SDK_BS.Game.BeatMaps
         /// <param name="p_Callback">Callback(p_Valid, p_Bytes)</param>
         public void CoverImageBytes(Action<bool, byte[]> p_Callback)
         {
-            BeatMapsClient.WebClient.GetAsync(coverURL, CancellationToken.None, (p_Result) =>
+            BeatMapsClient.WebClient.GetAsync(coverURL, CancellationToken.None, p_Result =>
             {
                 try
                 {
@@ -98,12 +108,13 @@ namespace CP_SDK_BS.Game.BeatMaps
                 }
                 catch (Exception l_Exception)
                 {
-                    CP_SDK.ChatPlexSDK.Logger.Error("[CP_SDK_BS.Game.BeatMaps][Version.CoverImageBytes] Error :");
-                    CP_SDK.ChatPlexSDK.Logger.Error(l_Exception);
+                    ChatPlexSDK.Logger.Error("[CP_SDK_BS.Game.BeatMaps][Version.CoverImageBytes] Error :");
+                    ChatPlexSDK.Logger.Error(l_Exception);
                     p_Callback?.Invoke(false, null);
                 }
             });
         }
+
         /// <summary>
         /// Get Zip archive bytes
         /// </summary>
@@ -112,7 +123,13 @@ namespace CP_SDK_BS.Game.BeatMaps
         /// <param name="p_DontRetry">Should not retry in case of failure?</param>
         /// <param name="p_Progress">Progress reporter</param>
         /// <returns></returns>
-        public void ZipBytes(CancellationToken p_Token, Action<byte[]> p_Callback, bool p_DontRetry = true, IProgress<float> p_Progress = null)
-            => BeatMapsClient.WebClient.DownloadAsync(downloadURL, p_Token, (x) => p_Callback?.Invoke(x?.BodyBytes ?? null), p_DontRetry, p_Progress);
+        public void ZipBytes(
+            CancellationToken p_Token,
+            Action<byte[]>    p_Callback,
+            bool              p_DontRetry = true,
+            IProgress<float>  p_Progress  = null)
+            => BeatMapsClient.WebClient.DownloadAsync(downloadURL, p_Token,
+                                                      x => p_Callback?.Invoke(x?.BodyBytes ?? null), p_DontRetry,
+                                                      p_Progress);
     }
 }
