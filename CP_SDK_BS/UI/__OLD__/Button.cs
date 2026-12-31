@@ -1,7 +1,11 @@
-﻿using IPA.Utilities;
-using System;
+﻿using System;
 using System.Linq;
+using BeatSaberMarkupLanguage.Tags;
+using HMUI;
+using IPA.Utilities;
 using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
 
 namespace CP_SDK_BS.UI
 {
@@ -13,11 +17,12 @@ namespace CP_SDK_BS.UI
         /// <summary>
         /// Button creator
         /// </summary>
-        private static BeatSaberMarkupLanguage.Tags.ButtonTag m_ButtonCreator = null;
+        private static ButtonTag m_ButtonCreator;
+
         /// <summary>
         /// Button creator
         /// </summary>
-        private static BeatSaberMarkupLanguage.Tags.PrimaryButtonTag m_PrimaryButtonCreator = null;
+        private static PrimaryButtonTag m_PrimaryButtonCreator;
 
         ////////////////////////////////////////////////////////////////////////////
         ////////////////////////////////////////////////////////////////////////////
@@ -31,12 +36,18 @@ namespace CP_SDK_BS.UI
         /// <param name="p_HoverHint">Hover hint text</param>
         /// <param name="p_PreferedWidth">Prefered width</param>
         /// <param name="p_PreferedHeight">Prefered height</param>
-        public static UnityEngine.UI.Button Create(UnityEngine.Transform p_Parent, string p_Text, Action p_Action, string p_HoverHint = null, float? p_PreferedWidth = null, float? p_PreferedHeight = null)
+        public static UnityEngine.UI.Button Create(
+            Transform p_Parent,
+            string    p_Text,
+            Action    p_Action,
+            string    p_HoverHint      = null,
+            float?    p_PreferedWidth  = null,
+            float?    p_PreferedHeight = null)
         {
             if (m_ButtonCreator == null)
-                m_ButtonCreator = new BeatSaberMarkupLanguage.Tags.ButtonTag();
+                m_ButtonCreator = new ButtonTag();
 
-            var l_ButtonObject = m_ButtonCreator.CreateObject(p_Parent);
+            GameObject l_ButtonObject = m_ButtonCreator.CreateObject(p_Parent);
             l_ButtonObject.SetActive(false);
 
             l_ButtonObject.GetComponentInChildren<TextMeshProUGUI>().text = p_Text;
@@ -46,20 +57,23 @@ namespace CP_SDK_BS.UI
             l_Button.onClick.AddListener(() => p_Action());
 
             if (p_PreferedWidth.HasValue)
-                l_ButtonObject.GetComponent<UnityEngine.UI.LayoutElement>().preferredWidth    = p_PreferedWidth.Value;
+                l_ButtonObject.GetComponent<LayoutElement>().preferredWidth = p_PreferedWidth.Value;
             if (p_PreferedHeight.HasValue)
-                l_ButtonObject.GetComponent<UnityEngine.UI.LayoutElement>().preferredHeight   = p_PreferedHeight.Value;
+                l_ButtonObject.GetComponent<LayoutElement>().preferredHeight = p_PreferedHeight.Value;
 
             if (!string.IsNullOrEmpty(p_HoverHint))
             {
-                HMUI.HoverHint l_HoverHint = l_ButtonObject.GetComponent<HMUI.HoverHint>() ?? l_ButtonObject.AddComponent<HMUI.HoverHint>();
+                HoverHint l_HoverHint = l_ButtonObject.GetComponent<HoverHint>() ??
+                                        l_ButtonObject.AddComponent<HoverHint>();
                 l_HoverHint.text = p_HoverHint;
-                l_HoverHint.SetField("_hoverHintController", UnityEngine.Resources.FindObjectsOfTypeAll<HMUI.HoverHintController>().First());
+                l_HoverHint.SetField("_hoverHintController",
+                                     Resources.FindObjectsOfTypeAll<HoverHintController>().First());
             }
 
             l_ButtonObject.SetActive(true);
             return l_ButtonObject.GetComponent<UnityEngine.UI.Button>();
         }
+
         /// <summary>
         /// Create a primary button
         /// </summary>
@@ -69,12 +83,18 @@ namespace CP_SDK_BS.UI
         /// <param name="p_HoverHint">Hover hint text</param>
         /// <param name="p_PreferedWidth">Prefered width</param>
         /// <param name="p_PreferedHeight">Prefered height</param>
-        public static UnityEngine.UI.Button CreatePrimary(UnityEngine.Transform p_Parent, string p_Text, Action p_Action, string p_HoverHint = null, float? p_PreferedWidth = null, float? p_PreferedHeight = null)
+        public static UnityEngine.UI.Button CreatePrimary(
+            Transform p_Parent,
+            string    p_Text,
+            Action    p_Action,
+            string    p_HoverHint      = null,
+            float?    p_PreferedWidth  = null,
+            float?    p_PreferedHeight = null)
         {
             if (m_PrimaryButtonCreator == null)
-                m_PrimaryButtonCreator = new BeatSaberMarkupLanguage.Tags.PrimaryButtonTag();
+                m_PrimaryButtonCreator = new PrimaryButtonTag();
 
-            var l_ButtonObject = m_PrimaryButtonCreator.CreateObject(p_Parent);
+            GameObject l_ButtonObject = m_PrimaryButtonCreator.CreateObject(p_Parent);
             l_ButtonObject.SetActive(false);
 
             l_ButtonObject.GetComponentInChildren<TextMeshProUGUI>().text = p_Text;
@@ -84,15 +104,17 @@ namespace CP_SDK_BS.UI
             l_Button.onClick.AddListener(() => p_Action());
 
             if (p_PreferedWidth.HasValue)
-                l_ButtonObject.GetComponent<UnityEngine.UI.LayoutElement>().preferredWidth    = p_PreferedWidth.Value;
+                l_ButtonObject.GetComponent<LayoutElement>().preferredWidth = p_PreferedWidth.Value;
             if (p_PreferedHeight.HasValue)
-                l_ButtonObject.GetComponent<UnityEngine.UI.LayoutElement>().preferredHeight   = p_PreferedHeight.Value;
+                l_ButtonObject.GetComponent<LayoutElement>().preferredHeight = p_PreferedHeight.Value;
 
             if (!string.IsNullOrEmpty(p_HoverHint))
             {
-                HMUI.HoverHint l_HoverHint = l_ButtonObject.GetComponent<HMUI.HoverHint>() ?? l_ButtonObject.AddComponent<HMUI.HoverHint>();
+                HoverHint l_HoverHint = l_ButtonObject.GetComponent<HoverHint>() ??
+                                        l_ButtonObject.AddComponent<HoverHint>();
                 l_HoverHint.text = p_HoverHint;
-                l_HoverHint.SetField("_hoverHintController", UnityEngine.Resources.FindObjectsOfTypeAll<HMUI.HoverHintController>().First());
+                l_HoverHint.SetField("_hoverHintController",
+                                     Resources.FindObjectsOfTypeAll<HoverHintController>().First());
             }
 
             l_ButtonObject.SetActive(true);

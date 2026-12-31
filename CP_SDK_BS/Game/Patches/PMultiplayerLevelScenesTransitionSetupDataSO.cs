@@ -12,7 +12,7 @@ namespace CP_SDK_BS.Game.Patches
         /// <summary>
         /// Level data cache
         /// </summary>
-        static private LevelData m_LevelData = null;
+        private static LevelData m_LevelData;
 
         ////////////////////////////////////////////////////////////////////////////
         ////////////////////////////////////////////////////////////////////////////
@@ -22,7 +22,7 @@ namespace CP_SDK_BS.Game.Patches
         /// </summary>
         internal static void Postfix(MenuTransitionsHelper __instance)
         {
-            var l_LevelData = new LevelData()
+            var l_LevelData = new LevelData
             {
                 Type = LevelType.Multiplayer,
                 Data = __instance._multiplayerLevelScenesTransitionSetupData.gameplayCoreSceneSetupData
@@ -54,17 +54,20 @@ namespace CP_SDK_BS.Game.Patches
         /// </summary>
         /// <param name="p_Transition">Transition data</param>
         /// <param name="p_MultiplayerResultsData">Multiplayer results</param>
-        private static void OnDidFinishEvent(MultiplayerLevelScenesTransitionSetupData p_Transition, MultiplayerResultsData p_MultiplayerResultsData)
+        private static void OnDidFinishEvent(
+            MultiplayerLevelScenesTransitionSetupData p_Transition,
+            MultiplayerResultsData                    p_MultiplayerResultsData)
         {
             if (m_LevelData == null)
                 return;
 
             Logic.FireLevelEnded(
-                new LevelCompletionData()
+                new LevelCompletionData
                 {
-                    Type    = LevelType.Multiplayer,
-                    Data    = m_LevelData.Data,
-                    Results = p_MultiplayerResultsData?.localPlayerResultData?.multiplayerLevelCompletionResults?.levelCompletionResults
+                    Type = LevelType.Multiplayer,
+                    Data = m_LevelData.Data,
+                    Results = p_MultiplayerResultsData?.localPlayerResultData?.multiplayerLevelCompletionResults
+                        ?.levelCompletionResults
                 }
             );
             m_LevelData = null;

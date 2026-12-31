@@ -1,6 +1,6 @@
-﻿using IPA.Loader;
-using System;
+﻿using System;
 using System.Reflection;
+using IPA.Loader;
 
 namespace CP_SDK_BS.Game
 {
@@ -11,7 +11,7 @@ namespace CP_SDK_BS.Game
     {
         private static bool m_Init;
 
-        private static bool m_IsPresent;
+        private static bool       m_IsPresent;
         private static MethodBase m_Manager_ShowFlow;
         private static MethodBase m_BSSFlowCoordinator_Close;
 
@@ -21,7 +21,14 @@ namespace CP_SDK_BS.Game
         /// <summary>
         /// Is mod installed
         /// </summary>
-        public static bool IsPresent { get { Init(); return m_IsPresent; } }
+        public static bool IsPresent
+        {
+            get
+            {
+                Init();
+                return m_IsPresent;
+            }
+        }
 
         ////////////////////////////////////////////////////////////////////////////
         ////////////////////////////////////////////////////////////////////////////
@@ -36,8 +43,15 @@ namespace CP_SDK_BS.Game
             if (!m_IsPresent || m_Manager_ShowFlow == null)
                 return;
 
-            try { m_Manager_ShowFlow.Invoke(null, new object[] {}); } catch { }
+            try
+            {
+                m_Manager_ShowFlow.Invoke(null, new object[] { });
+            }
+            catch
+            {
+            }
         }
+
         /// <summary>
         /// Show BetterSongSearch flow
         /// </summary>
@@ -48,7 +62,13 @@ namespace CP_SDK_BS.Game
             if (!m_IsPresent || m_BSSFlowCoordinator_Close == null)
                 return;
 
-            try { m_BSSFlowCoordinator_Close.Invoke(null, new object[] { true, false }); } catch { }
+            try
+            {
+                m_BSSFlowCoordinator_Close.Invoke(null, new object[] { true, false });
+            }
+            catch
+            {
+            }
         }
 
         ////////////////////////////////////////////////////////////////////////////
@@ -62,18 +82,21 @@ namespace CP_SDK_BS.Game
             if (m_Init)
                 return;
 
-            var l_MetaData = PluginManager.GetPluginFromId("BetterSongSearch");
+            PluginMetadata l_MetaData = PluginManager.GetPluginFromId("BetterSongSearch");
             if (l_MetaData != null)
             {
                 try
                 {
                     m_Manager_ShowFlow = l_MetaData.Assembly.GetType("BetterSongSearch.UI.Manager")?
-                                                .GetMethod("ShowFlow", BindingFlags.Static | BindingFlags.Public, null, new Type[] { }, null);
+                        .GetMethod("ShowFlow", BindingFlags.Static | BindingFlags.Public, null, new Type[] { }, null);
 
                     m_BSSFlowCoordinator_Close = l_MetaData.Assembly.GetType("BetterSongSearch.UI.BSSFlowCoordinator")?
-                                                .GetMethod("Close", BindingFlags.Static | BindingFlags.Public, null, new Type[] { typeof(bool), typeof(bool) }, null);
+                        .GetMethod("Close", BindingFlags.Static | BindingFlags.Public, null,
+                                   new[] { typeof(bool), typeof(bool) }, null);
                 }
-                catch (Exception) { }
+                catch (Exception)
+                {
+                }
 
                 m_IsPresent = m_Manager_ShowFlow != null && m_BSSFlowCoordinator_Close != null;
             }

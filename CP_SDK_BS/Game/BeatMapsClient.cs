@@ -1,11 +1,17 @@
-﻿using BSP_ICSharpCode.SharpZipLib.Zip;
-using Newtonsoft.Json;
-using System;
+﻿using System;
 using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using BSP_ICSharpCode.SharpZipLib.Zip;
+using CP_SDK_BS.Game.BeatMaps;
+using CP_SDK_WebSocketSharp.Net;
+using CP_SDK;
+using CP_SDK.Network;
+using CP_SDK.Unity;
+using Newtonsoft.Json;
+using HttpStatusCode = System.Net.HttpStatusCode;
 
 namespace CP_SDK_BS.Game
 {
@@ -14,9 +20,8 @@ namespace CP_SDK_BS.Game
     /// </summary>
     public class BeatMapsClient
     {
-        private static string                           m_CacheFolder;
-        private static bool                             m_CacheEnabled = true;
-        private static CP_SDK.Network.WebClientUnity    m_WebClient;
+        private static string m_CacheFolder;
+        private static bool   m_CacheEnabled = true;
 
         ////////////////////////////////////////////////////////////////////////////
         ////////////////////////////////////////////////////////////////////////////
@@ -24,7 +29,7 @@ namespace CP_SDK_BS.Game
         /// <summary>
         /// BeatMaps client
         /// </summary>
-        public static CP_SDK.Network.WebClientUnity WebClient => m_WebClient;
+        public static WebClientUnity WebClient { get; private set; }
 
         ////////////////////////////////////////////////////////////////////////////
         ////////////////////////////////////////////////////////////////////////////
@@ -34,9 +39,9 @@ namespace CP_SDK_BS.Game
         /// </summary>
         internal static void Init()
         {
-            m_CacheFolder               = $"UserData/{CP_SDK.ChatPlexSDK.ProductName}Plus/Cache/BeatMaps/";
-            m_WebClient                 = new CP_SDK.Network.WebClientUnity("", TimeSpan.FromSeconds(10));
-            m_WebClient.DownloadTimeout = 2 * 60;
+            m_CacheFolder             = $"UserData/{ChatPlexSDK.ProductName}Plus/Cache/BeatMaps/";
+            WebClient                 = new WebClientUnity("", TimeSpan.FromSeconds(10));
+            WebClient.DownloadTimeout = 2 * 60;
 
             try
             {
@@ -49,8 +54,9 @@ namespace CP_SDK_BS.Game
             {
                 m_CacheEnabled = false;
 
-                CP_SDK.ChatPlexSDK.Logger.Error($"[CP_SDK.Chat][ImageProvider.Init] Error creating cache folder, disabling caching:");
-                CP_SDK.ChatPlexSDK.Logger.Error(l_Exception);
+                ChatPlexSDK.Logger.Error(
+                    "[CP_SDK.Chat][ImageProvider.Init] Error creating cache folder, disabling caching:");
+                ChatPlexSDK.Logger.Error(l_Exception);
             }
         }
 
@@ -62,16 +68,16 @@ namespace CP_SDK_BS.Game
         /// </summary>
         /// <param name="p_Key">Key</param>
         /// <param name="p_Callback">Callback (p_Success, p_BeatMap)</param>
-        public static void GetOnlineByKey(string p_Key, Action<bool, BeatMaps.MapDetail> p_Callback)
+        public static void GetOnlineByKey(string p_Key, Action<bool, MapDetail> p_Callback)
         {
-            m_WebClient.GetAsync("https://api.beatsaver.com/maps/id/" + p_Key, CancellationToken.None, (p_Result) =>
+            WebClient.GetAsync("https://api.beatsaver.com/maps/id/" + p_Key, CancellationToken.None, p_Result =>
             {
                 try
                 {
                     if (!p_Result.IsSuccessStatusCode
-                        || !GetObjectFromJsonString<BeatMaps.MapDetail>(p_Result.BodyString, out var l_BeatMap))
+                     || !GetObjectFromJsonString<MapDetail>(p_Result.BodyString, out MapDetail l_BeatMap))
                     {
-                        p_Callback?.Invoke(p_Result.StatusCode == System.Net.HttpStatusCode.NotFound, null);
+                        p_Callback?.Invoke(p_Result.StatusCode == HttpStatusCode.NotFound, null);
                         return;
                     }
 
@@ -80,27 +86,28 @@ namespace CP_SDK_BS.Game
                 }
                 catch (Exception l_Exception)
                 {
-                    CP_SDK.ChatPlexSDK.Logger.Error("[CP_SDK_BS.Game][BeatMapsClient.GetOnlineByKey] Error :");
-                    CP_SDK.ChatPlexSDK.Logger.Error(l_Exception);
+                    ChatPlexSDK.Logger.Error("[CP_SDK_BS.Game][BeatMapsClient.GetOnlineByKey] Error :");
+                    ChatPlexSDK.Logger.Error(l_Exception);
                     p_Callback?.Invoke(false, null);
                 }
             });
         }
+
         /// <summary>
         /// Get online by hash
         /// </summary>
         /// <param name="p_Hash">Hash</param>
         /// <param name="p_Callback">Callback (p_Success, p_BeatMap)</param>
-        public static void GetOnlineByHash(string p_Hash, Action<bool, BeatMaps.MapDetail> p_Callback)
+        public static void GetOnlineByHash(string p_Hash, Action<bool, MapDetail> p_Callback)
         {
-            m_WebClient.GetAsync("https://api.beatsaver.com/maps/hash/" + p_Hash, CancellationToken.None, (p_Result) =>
+            WebClient.GetAsync("https://api.beatsaver.com/maps/hash/" + p_Hash, CancellationToken.None, p_Result =>
             {
                 try
                 {
                     if (!p_Result.IsSuccessStatusCode
-                        || !GetObjectFromJsonString<BeatMaps.MapDetail>(p_Result.BodyString, out var l_BeatMap))
+                     || !GetObjectFromJsonString<MapDetail>(p_Result.BodyString, out MapDetail l_BeatMap))
                     {
-                        p_Callback?.Invoke(p_Result.StatusCode == System.Net.HttpStatusCode.NotFound, null);
+                        p_Callback?.Invoke(p_Result.StatusCode == HttpStatusCode.NotFound, null);
                         return;
                     }
 
@@ -109,42 +116,46 @@ namespace CP_SDK_BS.Game
                 }
                 catch (Exception l_Exception)
                 {
-                    CP_SDK.ChatPlexSDK.Logger.Error("[CP_SDK_BS.Game][BeatMapsClient.GetOnlineByHash] Error :");
-                    CP_SDK.ChatPlexSDK.Logger.Error(l_Exception);
+                    ChatPlexSDK.Logger.Error("[CP_SDK_BS.Game][BeatMapsClient.GetOnlineByHash] Error :");
+                    ChatPlexSDK.Logger.Error(l_Exception);
                     p_Callback?.Invoke(false, null);
                 }
             });
         }
+
         /// <summary>
         /// Get online by search
         /// </summary>
         /// <param name="p_Query">Search query</param>
         /// <param name="p_Callback">Callback (p_BeatMaps)</param>
-        public static void GetOnlineBySearch(string p_Query, Action<bool, BeatMaps.MapDetail[]> p_Callback)
+        public static void GetOnlineBySearch(string p_Query, Action<bool, MapDetail[]> p_Callback)
         {
-            m_WebClient.GetAsync("https://api.beatsaver.com/search/text/0?sortOrder=Relevance&q=" + CP_SDK_WebSocketSharp.Net.HttpUtility.UrlEncode(p_Query), CancellationToken.None, (p_Result) =>
-            {
-                try
+            WebClient.GetAsync(
+                "https://api.beatsaver.com/search/text/0?sortOrder=Relevance&q=" + HttpUtility.UrlEncode(p_Query),
+                CancellationToken.None, p_Result =>
                 {
-                    if (!p_Result.IsSuccessStatusCode
-                        || !GetObjectFromJsonString<BeatMaps.SearchResponse>(p_Result.BodyString, out var l_SearchResult))
+                    try
                     {
-                        p_Callback?.Invoke(false, null);
-                        return;
+                        if (!p_Result.IsSuccessStatusCode
+                         || !GetObjectFromJsonString<SearchResponse>(p_Result.BodyString,
+                                                                     out SearchResponse l_SearchResult))
+                        {
+                            p_Callback?.Invoke(false, null);
+                            return;
+                        }
+
+                        for (int l_I = 0; l_I < l_SearchResult.docs.Length; ++l_I)
+                            l_SearchResult.docs[l_I].Partial = false;
+
+                        p_Callback?.Invoke(true, l_SearchResult.docs);
                     }
-
-                    for (int l_I = 0; l_I < l_SearchResult.docs.Length; ++l_I)
-                        l_SearchResult.docs[l_I].Partial = false;
-
-                    p_Callback?.Invoke(true, l_SearchResult.docs);
-                }
-                catch (Exception l_Exception)
-                {
-                    CP_SDK.ChatPlexSDK.Logger.Error("[CP_SDK_BS.Game][BeatMapsClient.GetOnlineBySearch] Error :");
-                    CP_SDK.ChatPlexSDK.Logger.Error(l_Exception);
-                    p_Callback?.Invoke(false, null);
-                }
-            });
+                    catch (Exception l_Exception)
+                    {
+                        ChatPlexSDK.Logger.Error("[CP_SDK_BS.Game][BeatMapsClient.GetOnlineBySearch] Error :");
+                        ChatPlexSDK.Logger.Error(l_Exception);
+                        p_Callback?.Invoke(false, null);
+                    }
+                });
         }
 
         ////////////////////////////////////////////////////////////////////////////
@@ -155,9 +166,9 @@ namespace CP_SDK_BS.Game
         /// </summary>
         /// <param name="p_BeatMap">BeatMap to populate</param>
         /// <param name="p_Callback">Callback (p_Success)</param>
-        public static void PopulateOnlineByKey(BeatMaps.MapDetail p_BeatMap, Action<bool> p_Callback)
+        public static void PopulateOnlineByKey(MapDetail p_BeatMap, Action<bool> p_Callback)
         {
-            m_WebClient.GetAsync("https://api.beatsaver.com/maps/id/" + p_BeatMap.id, CancellationToken.None, (p_Result) =>
+            WebClient.GetAsync("https://api.beatsaver.com/maps/id/" + p_BeatMap.id, CancellationToken.None, p_Result =>
             {
                 try
                 {
@@ -173,40 +184,43 @@ namespace CP_SDK_BS.Game
                 }
                 catch (Exception l_Exception)
                 {
-                    CP_SDK.ChatPlexSDK.Logger.Error("[CP_SDK_BS.Game][BeatMapsClient.PopulateOnlineByKey] Error :");
-                    CP_SDK.ChatPlexSDK.Logger.Error(l_Exception);
+                    ChatPlexSDK.Logger.Error("[CP_SDK_BS.Game][BeatMapsClient.PopulateOnlineByKey] Error :");
+                    ChatPlexSDK.Logger.Error(l_Exception);
                     p_Callback?.Invoke(false);
                 }
             });
         }
+
         /// <summary>
         /// Populate partial BeatMap by hash
         /// </summary>
         /// <param name="p_BeatMap">BeatMap to populate</param>
         /// <param name="p_Callback">Callback (p_Success)</param>
-        public static void PopulateOnlineByHash(BeatMaps.MapDetail p_BeatMap, Action<bool> p_Callback)
+        public static void PopulateOnlineByHash(MapDetail p_BeatMap, Action<bool> p_Callback)
         {
-            m_WebClient.GetAsync("https://api.beatsaver.com/maps/hash/" + p_BeatMap.PartialHash, CancellationToken.None, (p_Result) =>
-            {
-                try
-                {
-                    if (!p_Result.IsSuccessStatusCode)
-                    {
-                        p_Callback?.Invoke(false);
-                        return;
-                    }
+            WebClient.GetAsync("https://api.beatsaver.com/maps/hash/" + p_BeatMap.PartialHash, CancellationToken.None,
+                               p_Result =>
+                               {
+                                   try
+                                   {
+                                       if (!p_Result.IsSuccessStatusCode)
+                                       {
+                                           p_Callback?.Invoke(false);
+                                           return;
+                                       }
 
-                    JsonConvert.PopulateObject(p_Result.BodyString, p_BeatMap);
-                    p_BeatMap.Partial = false;
-                    p_Callback?.Invoke(true);
-                }
-                catch (Exception l_Exception)
-                {
-                    CP_SDK.ChatPlexSDK.Logger.Error("[CP_SDK_BS.Game][BeatMapsClient.PopulateOnlineByHash] Error :");
-                    CP_SDK.ChatPlexSDK.Logger.Error(l_Exception);
-                    p_Callback?.Invoke(false);
-                }
-            });
+                                       JsonConvert.PopulateObject(p_Result.BodyString, p_BeatMap);
+                                       p_BeatMap.Partial = false;
+                                       p_Callback?.Invoke(true);
+                                   }
+                                   catch (Exception l_Exception)
+                                   {
+                                       ChatPlexSDK.Logger.Error(
+                                           "[CP_SDK_BS.Game][BeatMapsClient.PopulateOnlineByHash] Error :");
+                                       ChatPlexSDK.Logger.Error(l_Exception);
+                                       p_Callback?.Invoke(false);
+                                   }
+                               });
         }
 
         ////////////////////////////////////////////////////////////////////////////
@@ -217,29 +231,30 @@ namespace CP_SDK_BS.Game
         /// </summary>
         /// <param name="p_Key">Key</param>
         /// <returns></returns>
-        public static BeatMaps.MapDetail GetFromCacheByKey(string p_Key)
+        public static MapDetail GetFromCacheByKey(string p_Key)
         {
             try
             {
-                var l_Path = m_CacheFolder + p_Key + ".json";
+                string l_Path = m_CacheFolder + p_Key + ".json";
 
                 if (!File.Exists(l_Path))
                     return null;
 
-                var l_Content = File.ReadAllText(l_Path, Encoding.UTF8);
-                var l_Result = JsonConvert.DeserializeObject<BeatMaps.MapDetail>(l_Content);
+                string l_Content = File.ReadAllText(l_Path, Encoding.UTF8);
+                var    l_Result  = JsonConvert.DeserializeObject<MapDetail>(l_Content);
                 l_Result.Partial = false;
 
                 return l_Result;
             }
             catch (Exception l_Exception)
             {
-                CP_SDK.ChatPlexSDK.Logger.Error("[CP_SDK_BS.Game][BeatMapsClient.GetFromCacheByKey] Error :");
-                CP_SDK.ChatPlexSDK.Logger.Error(l_Exception);
+                ChatPlexSDK.Logger.Error("[CP_SDK_BS.Game][BeatMapsClient.GetFromCacheByKey] Error :");
+                ChatPlexSDK.Logger.Error(l_Exception);
             }
 
             return null;
         }
+
         /// <summary>
         /// Get cover image from cache
         /// </summary>
@@ -249,19 +264,19 @@ namespace CP_SDK_BS.Game
         {
             try
             {
-                var l_Path = m_CacheFolder + p_Key + ".jpg";
+                string l_Path = m_CacheFolder + p_Key + ".jpg";
 
                 if (!File.Exists(l_Path))
                     return null;
 
-                var l_Result = File.ReadAllBytes(l_Path);
+                byte[] l_Result = File.ReadAllBytes(l_Path);
 
                 return l_Result;
             }
             catch (Exception l_Exception)
             {
-                CP_SDK.ChatPlexSDK.Logger.Error("[CP_SDK_BS.Game][BeatMapsClient.GetCoverImageFromCacheByKey] Error :");
-                CP_SDK.ChatPlexSDK.Logger.Error(l_Exception);
+                ChatPlexSDK.Logger.Error("[CP_SDK_BS.Game][BeatMapsClient.GetCoverImageFromCacheByKey] Error :");
+                ChatPlexSDK.Logger.Error(l_Exception);
             }
 
             return null;
@@ -274,25 +289,27 @@ namespace CP_SDK_BS.Game
         /// Cache instance
         /// </summary>
         /// <param name="p_MapDetails">Instance to cache</param>
-        public static void Cache(BeatMaps.MapDetail p_MapDetails)
+        public static void Cache(MapDetail p_MapDetails)
         {
             if (p_MapDetails == null || !p_MapDetails.IsValid())
                 return;
 
             WriteCacheTextFile(p_MapDetails.id + ".json", p_MapDetails);
         }
+
         /// <summary>
         /// Cache instance cover image
         /// </summary>
         /// <param name="p_MapDetails">Instance to cache</param>
         /// <param name="p_Cover">Cover bytes</param>
-        public static void CacheCoverImage(BeatMaps.MapDetail p_MapDetails, byte[] p_Cover)
+        public static void CacheCoverImage(MapDetail p_MapDetails, byte[] p_Cover)
         {
             if (p_MapDetails == null || !p_MapDetails.IsValid() || p_Cover.Length == 0)
                 return;
 
             WriteCacheFile(p_MapDetails.id + ".jpg", p_Cover);
         }
+
         /// <summary>
         /// Clear cache
         /// </summary>
@@ -314,26 +331,27 @@ namespace CP_SDK_BS.Game
         /// <param name="p_FileName">Cache ID</param>
         /// <param name="p_Content">Content to write</param>
         /// <returns></returns>
-        private static void WriteCacheTextFile(string p_FileName, BeatMaps.MapDetail p_Content)
+        private static void WriteCacheTextFile(string p_FileName, MapDetail p_Content)
         {
             if (!m_CacheEnabled)
                 return;
 
-            CP_SDK.Unity.MTThreadInvoker.EnqueueOnThread(() =>
+            MTThreadInvoker.EnqueueOnThread(() =>
             {
                 try
                 {
-                    var l_JSON = JsonConvert.SerializeObject(p_Content);
+                    string l_JSON = JsonConvert.SerializeObject(p_Content);
 
                     File.WriteAllText(m_CacheFolder + p_FileName, l_JSON, Encoding.UTF8);
                 }
                 catch (Exception l_Exception)
                 {
-                    CP_SDK.ChatPlexSDK.Logger.Error("[CP_SDK_BS.Game][BeatMapsClient.WriteCacheTextFile] Error :");
-                    CP_SDK.ChatPlexSDK.Logger.Error(l_Exception);
+                    ChatPlexSDK.Logger.Error("[CP_SDK_BS.Game][BeatMapsClient.WriteCacheTextFile] Error :");
+                    ChatPlexSDK.Logger.Error(l_Exception);
                 }
             });
         }
+
         /// <summary>
         /// Write cache file
         /// </summary>
@@ -345,7 +363,7 @@ namespace CP_SDK_BS.Game
             if (!m_CacheEnabled)
                 return;
 
-            CP_SDK.Unity.MTThreadInvoker.EnqueueOnThread(() =>
+            MTThreadInvoker.EnqueueOnThread(() =>
             {
                 try
                 {
@@ -353,11 +371,12 @@ namespace CP_SDK_BS.Game
                 }
                 catch (Exception l_Exception)
                 {
-                    CP_SDK.ChatPlexSDK.Logger.Error("[CP_SDK_BS.Game][BeatMapsClient.WriteCacheFile] Error :");
-                    CP_SDK.ChatPlexSDK.Logger.Error(l_Exception);
+                    ChatPlexSDK.Logger.Error("[CP_SDK_BS.Game][BeatMapsClient.WriteCacheFile] Error :");
+                    ChatPlexSDK.Logger.Error(l_Exception);
                 }
             });
         }
+
         /// <summary>
         /// Delete cache file coroutine
         /// </summary>
@@ -371,7 +390,7 @@ namespace CP_SDK_BS.Game
             if (!m_CacheEnabled)
                 return;
 
-            CP_SDK.Unity.MTThreadInvoker.EnqueueOnThread(() =>
+            MTThreadInvoker.EnqueueOnThread(() =>
             {
                 try
                 {
@@ -383,8 +402,8 @@ namespace CP_SDK_BS.Game
                 }
                 catch (Exception l_Exception)
                 {
-                    CP_SDK.ChatPlexSDK.Logger.Error("[CP_SDK_BS.Game][BeatMapsClient.DeleteCacheFile] Error :");
-                    CP_SDK.ChatPlexSDK.Logger.Error(l_Exception);
+                    ChatPlexSDK.Logger.Error("[CP_SDK_BS.Game][BeatMapsClient.DeleteCacheFile] Error :");
+                    ChatPlexSDK.Logger.Error(l_Exception);
                 }
             });
         }
@@ -401,9 +420,14 @@ namespace CP_SDK_BS.Game
         /// <param name="p_Callback">Callback</param>
         /// <param name="p_Progress">Progress reporter</param>
         /// <returns></returns>
-        public static void DownloadSong(BeatMaps.MapDetail p_Song, BeatMaps.MapVersion p_Version, CancellationToken p_Token, Action<bool, string> p_Callback, IProgress<float> p_Progress = null)
+        public static void DownloadSong(
+            MapDetail            p_Song,
+            MapVersion           p_Version,
+            CancellationToken    p_Token,
+            Action<bool, string> p_Callback,
+            IProgress<float>     p_Progress = null)
         {
-            p_Version.ZipBytes(p_Token, (p_Result) =>
+            p_Version.ZipBytes(p_Token, p_Result =>
             {
                 if (p_Result == null || p_Token.IsCancellationRequested)
                 {
@@ -418,7 +442,7 @@ namespace CP_SDK_BS.Game
                     if (!Directory.Exists(l_CustomSongsPath))
                         Directory.CreateDirectory(l_CustomSongsPath);
 
-                    CP_SDK.ChatPlexSDK.Logger.Info("[CP_SDK_BS.Game][BeatMapsClient] Downloaded zip!");
+                    ChatPlexSDK.Logger.Info("[CP_SDK_BS.Game][BeatMapsClient] Downloaded zip!");
 
                     if (p_Token.IsCancellationRequested)
                     {
@@ -426,18 +450,18 @@ namespace CP_SDK_BS.Game
                         return;
                     }
 
-                    var l_ExtractResult = ExtractZip(p_Song, p_Result, l_CustomSongsPath);
+                    (bool, string) l_ExtractResult = ExtractZip(p_Song, p_Result, l_CustomSongsPath);
                     p_Callback?.Invoke(l_ExtractResult.Item1, l_ExtractResult.Item2);
                 }
                 catch (Exception p_Exception)
                 {
                     if (p_Exception is TaskCanceledException)
                     {
-                        CP_SDK.ChatPlexSDK.Logger.Warning("[CP_SDK_BS.Game][BeatMapsClient] Song Download Aborted.");
+                        ChatPlexSDK.Logger.Warning("[CP_SDK_BS.Game][BeatMapsClient] Song Download Aborted.");
                         throw p_Exception;
                     }
-                    else
-                        CP_SDK.ChatPlexSDK.Logger.Error("[CP_SDK_BS.Game][BeatMapsClient] Failed to download Song!");
+
+                    ChatPlexSDK.Logger.Error("[CP_SDK_BS.Game][BeatMapsClient] Failed to download Song!");
                 }
             }, true, p_Progress);
         }
@@ -453,18 +477,25 @@ namespace CP_SDK_BS.Game
         /// <param name="p_CustomSongsPath">Extract path</param>
         /// <param name="p_Overwrite">Should overwrite ?</param>
         /// <returns></returns>
-        private static (bool, string) ExtractZip(BeatMaps.MapDetail p_Song, byte[] p_ZIPBytes, string p_CustomSongsPath, bool p_Overwrite = false)
+        private static (bool, string) ExtractZip(
+            MapDetail p_Song,
+            byte[]    p_ZIPBytes,
+            string    p_CustomSongsPath,
+            bool      p_Overwrite = false)
         {
             Stream l_ZIPStream = new MemoryStream(p_ZIPBytes);
             l_ZIPStream.Position = 0;
 
             try
             {
-                CP_SDK.ChatPlexSDK.Logger.Info("[CP_SDK_BS.Game][BeatMapsClient] Extracting...");
+                ChatPlexSDK.Logger.Info("[CP_SDK_BS.Game][BeatMapsClient] Extracting...");
 
                 /// Prepare base path
-                string l_BasePath = p_Song.id + " (" + p_Song.metadata.songName + " - " + p_Song.metadata.levelAuthorName + ")";
-                l_BasePath = string.Join("", l_BasePath.Split((Path.GetInvalidFileNameChars().Concat(Path.GetInvalidPathChars()).ToArray())));
+                string l_BasePath = p_Song.id                       + " (" + p_Song.metadata.songName + " - " +
+                                    p_Song.metadata.levelAuthorName + ")";
+                l_BasePath =
+                    string.Join("", l_BasePath.Split(Path.GetInvalidFileNameChars().Concat(Path.GetInvalidPathChars())
+                                                         .ToArray()));
 
                 /// Build out path
                 string l_OutPath = p_CustomSongsPath + "/" + l_BasePath;
@@ -477,7 +508,7 @@ namespace CP_SDK_BS.Game
                     while (Directory.Exists(l_OutPath + $" ({l_FolderCount})"))
                         ++l_FolderCount;
 
-                    l_OutPath += $" ({l_FolderCount})";
+                    l_OutPath  += $" ({l_FolderCount})";
                     l_BasePath += $" ({l_FolderCount})";
                 }
 
@@ -485,9 +516,10 @@ namespace CP_SDK_BS.Game
                 if (!Directory.Exists(l_OutPath))
                     Directory.CreateDirectory(l_OutPath);
 
-                CP_SDK.ChatPlexSDK.Logger.Info("[CP_SDK_BS.Game][BeatMapsClient] " + l_OutPath);
+                ChatPlexSDK.Logger.Info("[CP_SDK_BS.Game][BeatMapsClient] " + l_OutPath);
 
-                new FastZip().ExtractZip(l_ZIPStream, l_OutPath, FastZip.Overwrite.Always, null, null, null, true, false, false);
+                new FastZip().ExtractZip(l_ZIPStream, l_OutPath, FastZip.Overwrite.Always, null, null, null, true,
+                                         false);
 
                 l_ZIPStream.Close();
                 l_ZIPStream = null;
@@ -499,8 +531,8 @@ namespace CP_SDK_BS.Game
                 l_ZIPStream.Close();
                 l_ZIPStream = null;
 
-                CP_SDK.ChatPlexSDK.Logger.Error("[CP_SDK_BS.Game][BeatMapsClient] Unable to extract ZIP! Exception");
-                CP_SDK.ChatPlexSDK.Logger.Error(p_Exception);
+                ChatPlexSDK.Logger.Error("[CP_SDK_BS.Game][BeatMapsClient] Unable to extract ZIP! Exception");
+                ChatPlexSDK.Logger.Error(p_Exception);
             }
             finally
             {
@@ -531,8 +563,8 @@ namespace CP_SDK_BS.Game
             }
             catch (Exception l_Exception)
             {
-                CP_SDK.ChatPlexSDK.Logger.Error("[CP_SDK_BS.Game][BeatMapsClient.GetObjectFromJsonString] Error :");
-                CP_SDK.ChatPlexSDK.Logger.Error(l_Exception);
+                ChatPlexSDK.Logger.Error("[CP_SDK_BS.Game][BeatMapsClient.GetObjectFromJsonString] Error :");
+                ChatPlexSDK.Logger.Error(l_Exception);
                 return false;
             }
 
