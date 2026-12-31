@@ -1,4 +1,5 @@
-﻿using UnityEngine;
+﻿using CP_SDK.UI;
+using UnityEngine;
 
 namespace CP_SDK_BS.UI.DefaultComponentsOverrides.Subs
 {
@@ -21,7 +22,7 @@ namespace CP_SDK_BS.UI.DefaultComponentsOverrides.Subs
         private void Awake()
         {
             gameObject.AddComponent<BoxCollider>().size = new Vector3(1f, 1f, 0.1f);
-            gameObject.layer = CP_SDK.UI.UISystem.UILayer;
+            gameObject.layer                            = UISystem.UILayer;
         }
     }
 }

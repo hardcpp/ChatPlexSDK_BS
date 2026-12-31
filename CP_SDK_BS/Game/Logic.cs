@@ -1,6 +1,12 @@
 ﻿//#define DEBUG_SCENES
+
 using System;
 using System.Linq;
+using CP_SDK_BS.Game.Patches;
+using CP_SDK_BS.UI;
+using CP_SDK;
+using UnityEngine;
+using UnityEngine.SceneManagement;
 using Zenject;
 using static GameScenesManager;
 
@@ -24,21 +30,21 @@ namespace CP_SDK_BS.Game
         ////////////////////////////////////////////////////////////////////////////
         ////////////////////////////////////////////////////////////////////////////
 
-        private static bool m_LastMainSceneWasNotMenu   = false;
-        private static bool m_WasInReplay               = false;
+        private static bool m_LastMainSceneWasNotMenu;
+        private static bool m_WasInReplay;
 
         ////////////////////////////////////////////////////////////////////////////
         ////////////////////////////////////////////////////////////////////////////
 
-        public static ESceneType            ActiveScene         { get; private set; } = ESceneType.None;
-        public static LevelData             LevelData           { get; private set; } = null;
-        public static LevelCompletionData   LevelCompletionData { get; private set; } = null;
+        public static ESceneType          ActiveScene         { get; private set; } = ESceneType.None;
+        public static LevelData           LevelData           { get; private set; }
+        public static LevelCompletionData LevelCompletionData { get; private set; }
 
         ////////////////////////////////////////////////////////////////////////////
         ////////////////////////////////////////////////////////////////////////////
 
-        public static event Action<ESceneType>  OnSceneChange;
-        public static event Action              OnMenuSceneLoaded;
+        public static event Action<ESceneType> OnSceneChange;
+        public static event Action             OnMenuSceneLoaded;
 
         public static event Action<LevelData>           OnLevelStarted;
         public static event Action<LevelCompletionData> OnLevelEnded;
@@ -49,10 +55,7 @@ namespace CP_SDK_BS.Game
         /// <summary>
         /// Init
         /// </summary>
-        internal static void Init()
-        {
-            UnityEngine.SceneManagement.SceneManager.activeSceneChanged += SceneManager_activeSceneChanged;
-        }
+        internal static void Init() => SceneManager.activeSceneChanged += SceneManager_activeSceneChanged;
 
         ////////////////////////////////////////////////////////////////////////////
         ////////////////////////////////////////////////////////////////////////////
@@ -62,10 +65,10 @@ namespace CP_SDK_BS.Game
         /// </summary>
         /// <param name="p_Current">Current scene</param>
         /// <param name="p_Next">Next scene</param>
-        private static void SceneManager_activeSceneChanged(UnityEngine.SceneManagement.Scene p_Current, UnityEngine.SceneManagement.Scene p_Next)
+        private static void SceneManager_activeSceneChanged(Scene p_Current, Scene p_Next)
         {
 #if DEBUG_SCENES || DEBUG
-            CP_SDK.ChatPlexSDK.Logger?.Error($"====== [SDK.Game][Logic.SceneManager_activeSceneChanged] {p_Next.name} ======");
+            ChatPlexSDK.Logger?.Error($"====== [SDK.Game][Logic.SceneManager_activeSceneChanged] {p_Next.name} ======");
 #endif
 
             try
@@ -77,7 +80,8 @@ namespace CP_SDK_BS.Game
                     if (ActiveScene != ESceneType.Menu)
                         OnMenuSceneActive();
 
-                    var l_GameScenesManager = UnityEngine.Resources.FindObjectsOfTypeAll<GameScenesManager>().FirstOrDefault();
+                    GameScenesManager l_GameScenesManager =
+                        Resources.FindObjectsOfTypeAll<GameScenesManager>().FirstOrDefault();
                     if (l_GameScenesManager != null)
                     {
                         if (p_Current.name == "EmptyTransition" && !m_LastMainSceneWasNotMenu)
@@ -85,9 +89,9 @@ namespace CP_SDK_BS.Game
                             l_GameScenesManager.transitionDidFinishEvent -= OnMenuSceneLoadedFresh;
                             l_GameScenesManager.transitionDidFinishEvent += OnMenuSceneLoadedFresh;
 
-                            UI.HMUIIconSegmentedControl.OnGameSoftReload();
-                            UI.HMUITextSegmentedControl.OnGameSoftReload();
-                            UI.LevelDetail.OnGameSoftReload();
+                            HMUIIconSegmentedControl.OnGameSoftReload();
+                            HMUITextSegmentedControl.OnGameSoftReload();
+                            LevelDetail.OnGameSoftReload();
                         }
                     }
 
@@ -99,8 +103,8 @@ namespace CP_SDK_BS.Game
             }
             catch (Exception p_Exception)
             {
-                CP_SDK.ChatPlexSDK.Logger.Error("[CP_SDK_BS.Game][Logic.SceneManager_activeSceneChanged] Error :");
-                CP_SDK.ChatPlexSDK.Logger.Error(p_Exception);
+                ChatPlexSDK.Logger.Error("[CP_SDK_BS.Game][Logic.SceneManager_activeSceneChanged] Error :");
+                ChatPlexSDK.Logger.Error(p_Exception);
             }
         }
 
@@ -113,14 +117,14 @@ namespace CP_SDK_BS.Game
         private static void OnMenuSceneActive()
         {
 #if DEBUG_SCENES || DEBUG
-            CP_SDK.ChatPlexSDK.Logger?.Error("====== [SDK.Game][Logic.OnMenuSceneActive] ======");
+            ChatPlexSDK.Logger?.Error("====== [SDK.Game][Logic.OnMenuSceneActive] ======");
 #endif
             try
             {
                 ActiveScene = ESceneType.Menu;
                 LevelData   = null;
 
-                CP_SDK.ChatPlexSDK.Fire_OnGenericMenuScene();
+                ChatPlexSDK.Fire_OnGenericMenuScene();
 
                 if (OnSceneChange != null)
                     OnSceneChange.Invoke(ActiveScene);
@@ -130,35 +134,40 @@ namespace CP_SDK_BS.Game
             }
             catch (Exception p_Exception)
             {
-                CP_SDK.ChatPlexSDK.Logger.Error("[CP_SDK_BS.Game][Logic.OnMenuSceneActive] Error :");
-                CP_SDK.ChatPlexSDK.Logger.Error(p_Exception);
+                ChatPlexSDK.Logger.Error("[CP_SDK_BS.Game][Logic.OnMenuSceneActive] Error :");
+                ChatPlexSDK.Logger.Error(p_Exception);
             }
         }
+
         /// <summary>
         /// On menu scene loaded
         /// </summary>
         /// <param name="p_SceneTransitionType">Scene transition type</param>
         /// <param name="p_Object">Transition object</param>
         /// <param name="p_DiContainer">Container</param>
-        private static void OnMenuSceneLoadedFresh(SceneTransitionType p_SceneTransitionType, ScenesTransitionSetupDataSO p_Object, DiContainer p_DiContainer)
+        private static void OnMenuSceneLoadedFresh(
+            SceneTransitionType       p_SceneTransitionType,
+            ScenesTransitionSetupData p_Object,
+            DiContainer               p_DiContainer)
         {
 #if DEBUG_SCENES || DEBUG
-            CP_SDK.ChatPlexSDK.Logger?.Error("====== [SDK.Game][Logic.OnMenuSceneLoadedFresh] ======");
+            ChatPlexSDK.Logger?.Error("====== [SDK.Game][Logic.OnMenuSceneLoadedFresh] ======");
 #endif
             try
             {
-                var l_GameScenesManager = UnityEngine.Resources.FindObjectsOfTypeAll<GameScenesManager>().FirstOrDefault();
+                GameScenesManager l_GameScenesManager =
+                    Resources.FindObjectsOfTypeAll<GameScenesManager>().FirstOrDefault();
                 if (l_GameScenesManager != null)
                     l_GameScenesManager.transitionDidFinishEvent -= OnMenuSceneLoadedFresh;
 
-                UI.LevelDetail.Init();
+                LevelDetail.Init();
 
-                ActiveScene             = ESceneType.Menu;
-                LevelData               = null;
-                LevelCompletionData     = null;
-                m_WasInReplay           = false;
+                ActiveScene         = ESceneType.Menu;
+                LevelData           = null;
+                LevelCompletionData = null;
+                m_WasInReplay       = false;
 
-                CP_SDK.ChatPlexSDK.Fire_OnGenericMenuSceneLoaded();
+                ChatPlexSDK.Fire_OnGenericMenuSceneLoaded();
 
                 if (OnMenuSceneLoaded != null)
                     OnMenuSceneLoaded.Invoke();
@@ -167,17 +176,18 @@ namespace CP_SDK_BS.Game
             }
             catch (Exception p_Exception)
             {
-                CP_SDK.ChatPlexSDK.Logger.Error("[CP_SDK_BS.Game][Logic.OnMenuSceneLoadedFresh] Error :");
-                CP_SDK.ChatPlexSDK.Logger.Error(p_Exception);
+                ChatPlexSDK.Logger.Error("[CP_SDK_BS.Game][Logic.OnMenuSceneLoadedFresh] Error :");
+                ChatPlexSDK.Logger.Error(p_Exception);
             }
         }
+
         /// <summary>
         /// On game scene active
         /// </summary>
         private static void OnGameSceneActive()
         {
 #if DEBUG_SCENES || DEBUG
-            CP_SDK.ChatPlexSDK.Logger?.Error("====== [SDK.Game][Logic.OnGameSceneActive] ======");
+            ChatPlexSDK.Logger?.Error("====== [SDK.Game][Logic.OnGameSceneActive] ======");
 #endif
             try
             {
@@ -191,21 +201,21 @@ namespace CP_SDK_BS.Game
                         switch (LevelData.Type)
                         {
                             case LevelType.Solo:
-                                Patches.PStandardLevelScenesTransitionSetupDataSO.RestoreLevelData(LevelData);
-                                Patches.PMenuTransitionsHelper__StartMissionLevel.RestoreLevelData(LevelData);
+                                PStandardLevelScenesTransitionSetupDataSO.RestoreLevelData(LevelData);
+                                PMenuTransitionsHelper__StartMissionLevel.RestoreLevelData(LevelData);
                                 break;
 
                             case LevelType.Multiplayer:
-                                Patches.PStandardLevelScenesTransitionSetupDataSO.RestoreLevelData(LevelData);
+                                PMultiplayerLevelScenesTransitionSetupDataSO.RestoreLevelData(LevelData);
                                 break;
                         }
                     }
                 }
 
-                ActiveScene             = ESceneType.Playing;
-                m_WasInReplay           = Scoring.IsInReplay;
+                ActiveScene   = ESceneType.Playing;
+                m_WasInReplay = Scoring.IsInReplay;
 
-                CP_SDK.ChatPlexSDK.Fire_OnGenericPlayingScene();
+                ChatPlexSDK.Fire_OnGenericPlayingScene();
 
                 if (OnSceneChange != null)
                     OnSceneChange.Invoke(ActiveScene);
@@ -215,12 +225,13 @@ namespace CP_SDK_BS.Game
                     LevelData.IsReplay = m_WasInReplay;
 
                     if (LevelData.Data != null && LevelData.Data.transformedBeatmapData != null)
-                        LevelData.MaxMultipliedScore = ScoreModel.ComputeMaxMultipliedScoreForBeatmap(LevelData.Data.transformedBeatmapData);
+                        LevelData.MaxMultipliedScore =
+                            ScoreModel.ComputeMaxMultipliedScoreForBeatmap(LevelData.Data.transformedBeatmapData);
 
                     LevelCompletionData = null;
 
 #if DEBUG_SCENES || DEBUG
-                    CP_SDK.ChatPlexSDK.Logger?.Error($"====== [SDK.Game][Logic.OnGameSceneActive] OnLevelStarted ======");
+                    ChatPlexSDK.Logger?.Error("====== [SDK.Game][Logic.OnGameSceneActive] OnLevelStarted ======");
 #endif
 
                     OnLevelStarted?.Invoke(LevelData);
@@ -228,8 +239,8 @@ namespace CP_SDK_BS.Game
             }
             catch (Exception p_Exception)
             {
-                CP_SDK.ChatPlexSDK.Logger.Error("[CP_SDK_BS.Game][Logic.OnGameSceneActive] Error :");
-                CP_SDK.ChatPlexSDK.Logger.Error(p_Exception);
+                ChatPlexSDK.Logger.Error("[CP_SDK_BS.Game][Logic.OnGameSceneActive] Error :");
+                ChatPlexSDK.Logger.Error(p_Exception);
             }
         }
 
@@ -243,14 +254,16 @@ namespace CP_SDK_BS.Game
         internal static void FireLevelStarted(LevelData p_LevelData)
         {
 #if DEBUG_SCENES || DEBUG
-            CP_SDK.ChatPlexSDK.Logger?.Error("====== [SDK.Game][Logic.FireLevelStarted] ======");
+            ChatPlexSDK.Logger?.Error("====== [SDK.Game][Logic.FireLevelStarted] ======");
 #endif
-            LevelCompletionData     = null;
-            LevelData               = p_LevelData;
+            LevelCompletionData = null;
+            LevelData           = p_LevelData;
 
             if (LevelData != null && LevelData.Data != null && LevelData.Data.transformedBeatmapData != null)
-                LevelData.MaxMultipliedScore = ScoreModel.ComputeMaxMultipliedScoreForBeatmap(LevelData.Data.transformedBeatmapData);
+                LevelData.MaxMultipliedScore =
+                    ScoreModel.ComputeMaxMultipliedScoreForBeatmap(LevelData.Data.transformedBeatmapData);
         }
+
         /// <summary>
         /// On level ended
         /// </summary>
@@ -258,14 +271,16 @@ namespace CP_SDK_BS.Game
         internal static void FireLevelEnded(LevelCompletionData p_LevelCompletionData)
         {
 #if DEBUG_SCENES || DEBUG
-            CP_SDK.ChatPlexSDK.Logger?.Error("====== [SDK.Game][Logic.FireLevelEnded] ======");
+            ChatPlexSDK.Logger?.Error("====== [SDK.Game][Logic.FireLevelEnded] ======");
 #endif
 
-            LevelCompletionData             = p_LevelCompletionData;
-            LevelCompletionData.IsReplay    = m_WasInReplay;
+            LevelCompletionData          = p_LevelCompletionData;
+            LevelCompletionData.IsReplay = m_WasInReplay;
 
-            if (LevelCompletionData != null && LevelCompletionData.Data != null && LevelCompletionData.Data.transformedBeatmapData != null)
-                LevelCompletionData.MaxMultipliedScore = ScoreModel.ComputeMaxMultipliedScoreForBeatmap(LevelCompletionData.Data.transformedBeatmapData);
+            if (LevelCompletionData                             != null && LevelCompletionData.Data != null &&
+                LevelCompletionData.Data.transformedBeatmapData != null)
+                LevelCompletionData.MaxMultipliedScore =
+                    ScoreModel.ComputeMaxMultipliedScoreForBeatmap(LevelCompletionData.Data.transformedBeatmapData);
         }
     }
 }

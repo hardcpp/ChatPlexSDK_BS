@@ -1,5 +1,4 @@
-﻿using BeatmapSaveDataCommon;
-using BeatmapSaveDataVersion4;
+﻿using System.Collections.Generic;
 using System.Linq;
 
 namespace CP_SDK_BS.Game
@@ -13,10 +12,12 @@ namespace CP_SDK_BS.Game
         /// Level type
         /// </summary>
         public LevelType Type { get; internal set; }
+
         /// <summary>
         /// Level data
         /// </summary>
         public GameplayCoreSceneSetupData Data { get; internal set; }
+
         /// <summary>
         /// Max possible multiplied score
         /// </summary>
@@ -29,10 +30,12 @@ namespace CP_SDK_BS.Game
         {
             get
             {
-                var l_SpawnRotationEventsCount = Data?.transformedBeatmapData?.allBeatmapDataItems.Count(
-                    x => x.type == BeatmapDataItem.BeatmapDataItemType.BeatmapObject
-                        && (x as BeatmapObjectData).rotation != 0
-                );
+                int? l_SpawnRotationEventsCount =
+                    Data?.transformedBeatmapData?.allBeatmapDataItems.Count(x => x.type ==
+                                                                                BeatmapDataItem.BeatmapDataItemType
+                                                                                    .BeatmapObject
+                                                                             && (x as BeatmapObjectData).rotation != 0
+                    );
 
                 return l_SpawnRotationEventsCount > 0;
             }
@@ -45,12 +48,14 @@ namespace CP_SDK_BS.Game
         {
             get
             {
-                if (Levels.TryGetCustomRequirementsFor(Data.beatmapLevel, Data.beatmapKey.beatmapCharacteristic, Data.beatmapKey.difficulty, out var l_Reqs))
+                if (Levels.TryGetCustomRequirementsFor(Data.beatmapLevel, Data.beatmapKey.characteristic,
+                                                       Data.beatmapKey.difficulty, out List<string> l_Reqs))
                     return l_Reqs.Count(x => x.ToLower() == "Noodle Extensions".ToLower()) != 0;
 
                 return false;
             }
         }
+
         /// <summary>
         /// Is a chroma extension map?
         /// </summary>
@@ -58,12 +63,14 @@ namespace CP_SDK_BS.Game
         {
             get
             {
-                if (Levels.TryGetCustomRequirementsFor(Data.beatmapLevel, Data.beatmapKey.beatmapCharacteristic, Data.beatmapKey.difficulty, out var l_Reqs))
+                if (Levels.TryGetCustomRequirementsFor(Data.beatmapLevel, Data.beatmapKey.characteristic,
+                                                       Data.beatmapKey.difficulty, out List<string> l_Reqs))
                     return l_Reqs.Count(x => x.ToLower() == "Chroma".ToLower()) != 0;
 
                 return false;
             }
         }
+
         /// <summary>
         /// Is a replay
         /// </summary>

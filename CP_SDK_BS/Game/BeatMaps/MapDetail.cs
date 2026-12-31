@@ -1,30 +1,41 @@
-﻿using Newtonsoft.Json;
-using System;
+﻿using System;
 using System.Linq;
+using CP_SDK.Misc;
+using Newtonsoft.Json;
 
 namespace CP_SDK_BS.Game.BeatMaps
 {
     public class MapDetail
     {
-        [JsonProperty] public string id = "";
-        [JsonProperty] public string name = "";
+        [JsonProperty] public string id          = "";
+        [JsonProperty] public string name        = "";
         [JsonProperty] public string description = "";
-        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)] public UserDetail uploader = null;
-        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)] public MapDetailMetadata metadata = null;
-        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)] public MapStats stats = null;
+
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public UserDetail uploader;
+
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public MapDetailMetadata metadata;
+
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public MapStats stats;
+
         [JsonProperty] public string uploaded = "";
-        [JsonProperty] public bool automapper = false;
-        [JsonProperty] public bool ranked = false;
-        [JsonProperty] public bool qualified = false;
-        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)] public MapVersion[] versions = null;
+        [JsonProperty] public bool   automapper;
+        [JsonProperty] public bool   ranked;
+        [JsonProperty] public bool   qualified;
+
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public MapVersion[] versions;
 
         ////////////////////////////////////////////////////////////////////////////
         ////////////////////////////////////////////////////////////////////////////
 
         [JsonIgnore]
         public bool Partial = true;
+
         [JsonIgnore]
-        public string PartialHash = null;
+        public string PartialHash;
 
         ////////////////////////////////////////////////////////////////////////////
         ////////////////////////////////////////////////////////////////////////////
@@ -35,14 +46,16 @@ namespace CP_SDK_BS.Game.BeatMaps
         /// <param name="p_Key">ID of the BeatMap</param>
         /// <returns></returns>
         public static MapDetail PartialFromKey(string p_Key)
-            => new MapDetail() { id = p_Key };
+            => new MapDetail { id = p_Key };
+
         /// <summary>
         /// Partial BeatMap from ID
         /// </summary>
         /// <param name="p_Hash">Hash of the BeatMap</param>
         /// <returns></returns>
         public static MapDetail PartialFromHash(string p_Hash)
-            => new MapDetail() { PartialHash = p_Hash };
+            => new MapDetail { PartialHash = p_Hash };
+
         /// <summary>
         /// Populate partial BeatMap
         /// </summary>
@@ -67,12 +80,13 @@ namespace CP_SDK_BS.Game.BeatMaps
             if (Partial || string.IsNullOrEmpty(id))
                 return false;
 
-            var l_Version = SelectMapVersion();
+            MapVersion l_Version = SelectMapVersion();
             if (l_Version == null)
                 return false;
 
             return l_Version.diffs != null && l_Version.diffs.Length >= 1;
         }
+
         /// <summary>
         /// Select default valid version
         /// </summary>
@@ -94,13 +108,13 @@ namespace CP_SDK_BS.Game.BeatMaps
         /// <returns></returns>
         public DateTime GetUploadTime()
         {
-            if (!string.IsNullOrEmpty(uploaded) && CP_SDK.Misc.Time.TryParseInternational(uploaded, out var l_Date))
+            if (!string.IsNullOrEmpty(uploaded) && Time.TryParseInternational(uploaded, out DateTime l_Date))
                 return l_Date;
-            else if (string.IsNullOrEmpty(uploaded) && versions != null & versions.Length >= 1
-                && CP_SDK.Misc.Time.TryParseInternational(SelectMapVersion().createdAt, out l_Date))
+            if (string.IsNullOrEmpty(uploaded) && (versions != null) & (versions.Length >= 1)
+                                               && Time.TryParseInternational(SelectMapVersion().createdAt, out l_Date))
                 return l_Date;
 
-            return CP_SDK.Misc.Time.FromUnixTime(0);
+            return Time.FromUnixTime(0);
         }
     }
 }

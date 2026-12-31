@@ -1,6 +1,6 @@
-﻿using IPA.Loader;
-using System;
+﻿using System;
 using System.Reflection;
+using IPA.Loader;
 
 namespace CP_SDK_BS.Game
 {
@@ -18,6 +18,7 @@ namespace CP_SDK_BS.Game
         /// Is present
         /// </summary>
         private static bool m_IsPresent;
+
         /// <summary>
         /// SetSelectedLevel
         /// </summary>
@@ -29,7 +30,14 @@ namespace CP_SDK_BS.Game
         /// <summary>
         /// Is mod installed
         /// </summary>
-        public static bool IsPresent { get { Init(); return m_IsPresent; } }
+        public static bool IsPresent
+        {
+            get
+            {
+                Init();
+                return m_IsPresent;
+            }
+        }
 
         ////////////////////////////////////////////////////////////////////////////
         ////////////////////////////////////////////////////////////////////////////
@@ -44,7 +52,13 @@ namespace CP_SDK_BS.Game
             if (!m_IsPresent || m_Events_SetSelectedLevel == null)
                 return;
 
-            try { m_Events_SetSelectedLevel.Invoke(null, new object[] { p_PreviewBeatMapLevel }); } catch { }
+            try
+            {
+                m_Events_SetSelectedLevel.Invoke(null, new object[] { p_PreviewBeatMapLevel });
+            }
+            catch
+            {
+            }
         }
 
         ////////////////////////////////////////////////////////////////////////////
@@ -58,15 +72,18 @@ namespace CP_SDK_BS.Game
             if (m_Init)
                 return;
 
-            var l_MetaData = PluginManager.GetPluginFromId("BeatSaberCinema");
+            PluginMetadata l_MetaData = PluginManager.GetPluginFromId("BeatSaberCinema");
             if (l_MetaData != null)
             {
                 try
                 {
                     m_Events_SetSelectedLevel = l_MetaData.Assembly.GetType("BeatSaberCinema.Events")?
-                                                .GetMethod("SetSelectedLevel", BindingFlags.Static | BindingFlags.NonPublic, null, new Type[] { typeof(BeatmapLevel) }, null);
+                        .GetMethod("SetSelectedLevel",             BindingFlags.Static | BindingFlags.NonPublic, null,
+                                   new[] { typeof(BeatmapLevel) }, null);
                 }
-                catch (Exception) { }
+                catch (Exception)
+                {
+                }
 
                 m_IsPresent = m_Events_SetSelectedLevel != null;
             }

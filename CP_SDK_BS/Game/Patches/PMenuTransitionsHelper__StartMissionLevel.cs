@@ -12,17 +12,17 @@ namespace CP_SDK_BS.Game.Patches
         /// <summary>
         /// Level data cache
         /// </summary>
-        static private LevelData m_LevelData = null;
+        private static LevelData m_LevelData;
 
         ////////////////////////////////////////////////////////////////////////////
         ////////////////////////////////////////////////////////////////////////////
 
         /// <summary>
-        /// Prefix
+        /// Postfix
         /// </summary>
-        internal static void Postfix(ref MenuTransitionsHelper __instance)
+        internal static void Postfix(MenuTransitionsHelper __instance)
         {
-            var l_LevelData = new LevelData()
+            var l_LevelData = new LevelData
             {
                 Type = LevelType.Solo,
                 Data = __instance._missionLevelScenesTransitionSetupData.gameplayCoreSceneSetupData
@@ -54,12 +54,19 @@ namespace CP_SDK_BS.Game.Patches
         /// </summary>
         /// <param name="p_Transition">Transition data</param>
         /// <param name="p_LevelCompletionResult">Completion result</param>
-        private static void OnDidFinishEvent(MissionLevelScenesTransitionSetupDataSO p_Transition, MissionCompletionResults p_LevelCompletionResult)
+        private static void OnDidFinishEvent(
+            MissionLevelScenesTransitionSetupData p_Transition,
+            MissionCompletionResults              p_LevelCompletionResult)
         {
             if (m_LevelData == null)
                 return;
 
-            Logic.FireLevelEnded(new LevelCompletionData() { Type = LevelType.Solo, Data = m_LevelData.Data, Results = p_LevelCompletionResult.levelCompletionResults });
+            Logic.FireLevelEnded(new LevelCompletionData
+            {
+                Type    = LevelType.Solo,
+                Data    = m_LevelData.Data,
+                Results = p_LevelCompletionResult.levelCompletionResults
+            });
             m_LevelData = null;
         }
     }

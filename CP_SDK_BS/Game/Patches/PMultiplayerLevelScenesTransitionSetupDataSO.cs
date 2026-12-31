@@ -1,5 +1,4 @@
 ﻿using HarmonyLib;
-using IPA.Utilities;
 
 namespace CP_SDK_BS.Game.Patches
 {
@@ -8,12 +7,12 @@ namespace CP_SDK_BS.Game.Patches
     /// </summary>
     [HarmonyPatch(typeof(MenuTransitionsHelper))]
     [HarmonyPatch(nameof(MenuTransitionsHelper.StartMultiplayerLevel))]
-    public class PMultiplayerLevelScenesTransitionSetupDataSO : MultiplayerLevelScenesTransitionSetupDataSO
+    public class PMultiplayerLevelScenesTransitionSetupDataSO
     {
         /// <summary>
         /// Level data cache
         /// </summary>
-        static private LevelData m_LevelData = null;
+        private static LevelData m_LevelData;
 
         ////////////////////////////////////////////////////////////////////////////
         ////////////////////////////////////////////////////////////////////////////
@@ -21,20 +20,20 @@ namespace CP_SDK_BS.Game.Patches
         /// <summary>
         /// Postfix
         /// </summary>
-        internal static void Postfix(ref MenuTransitionsHelper __instance)
+        internal static void Postfix(MenuTransitionsHelper __instance)
         {
-            var l_LevelData = new LevelData()
+            var l_LevelData = new LevelData
             {
                 Type = LevelType.Multiplayer,
-                Data = __instance.multiplayerLevelScenesTransitionSetupData.gameplayCoreSceneSetupData
+                Data = __instance._multiplayerLevelScenesTransitionSetupData.gameplayCoreSceneSetupData
             };
 
             Logic.FireLevelStarted(l_LevelData);
 
             m_LevelData = l_LevelData;
 
-            __instance.multiplayerLevelScenesTransitionSetupData.didFinishEvent -= OnDidFinishEvent;
-            __instance.multiplayerLevelScenesTransitionSetupData.didFinishEvent += OnDidFinishEvent;
+            __instance._multiplayerLevelScenesTransitionSetupData.didFinishEvent -= OnDidFinishEvent;
+            __instance._multiplayerLevelScenesTransitionSetupData.didFinishEvent += OnDidFinishEvent;
         }
 
         ////////////////////////////////////////////////////////////////////////////
@@ -54,19 +53,21 @@ namespace CP_SDK_BS.Game.Patches
         /// On level finish
         /// </summary>
         /// <param name="p_Transition">Transition data</param>
-        /// <param name="p_LevelCompletionResult">Completion result</param>
-        /// <param name="p_OtherPlayersLevelCompletionResults">Other player results</param>
-        private static void OnDidFinishEvent(MultiplayerLevelScenesTransitionSetupDataSO p_Transition, MultiplayerResultsData p_MultiplayerResultsData)
+        /// <param name="p_MultiplayerResultsData">Multiplayer results</param>
+        private static void OnDidFinishEvent(
+            MultiplayerLevelScenesTransitionSetupData p_Transition,
+            MultiplayerResultsData                    p_MultiplayerResultsData)
         {
             if (m_LevelData == null)
                 return;
 
             Logic.FireLevelEnded(
-                new LevelCompletionData()
+                new LevelCompletionData
                 {
-                    Type    = LevelType.Multiplayer,
-                    Data    = m_LevelData.Data,
-                    Results = p_MultiplayerResultsData?.localPlayerResultData?.multiplayerLevelCompletionResults?.levelCompletionResults ?? null
+                    Type = LevelType.Multiplayer,
+                    Data = m_LevelData.Data,
+                    Results = p_MultiplayerResultsData?.localPlayerResultData?.multiplayerLevelCompletionResults
+                        ?.levelCompletionResults
                 }
             );
             m_LevelData = null;

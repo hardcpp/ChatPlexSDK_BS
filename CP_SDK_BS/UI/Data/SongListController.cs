@@ -2,8 +2,8 @@
 {
     public interface SongListController
     {
-        void OnSongListItemCoverFetched(SongListItem p_Item);
-        bool PlayPreviewAudio();
+        void  OnSongListItemCoverFetched(SongListItem p_Item);
+        bool  PlayPreviewAudio();
         float PreviewAudioVolume();
     }
 }

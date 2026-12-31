@@ -5,3 +5,6 @@ ChatPlexSDK_BS.csproj.user
 .vs/
 bin/
 obj/
+
+*.csproj.user
+*.sln.DotSettings.user

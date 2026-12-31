@@ -7,12 +7,12 @@ namespace CP_SDK_BS.Game.Patches
     /// </summary>
     [HarmonyPatch(typeof(MenuTransitionsHelper))]
     [HarmonyPatch(nameof(MenuTransitionsHelper.StartStandardLevel))]
-    public class PStandardLevelScenesTransitionSetupDataSO : StandardLevelScenesTransitionSetupDataSO
+    public class PStandardLevelScenesTransitionSetupDataSO
     {
         /// <summary>
         /// Level data cache
         /// </summary>
-        static private LevelData m_LevelData = null;
+        private static LevelData m_LevelData;
 
         ////////////////////////////////////////////////////////////////////////////
         ////////////////////////////////////////////////////////////////////////////
@@ -20,18 +20,18 @@ namespace CP_SDK_BS.Game.Patches
         /// <summary>
         /// Postfix
         /// </summary>
-        internal static void Postfix(ref MenuTransitionsHelper __instance)
+        internal static void Postfix(MenuTransitionsHelper __instance)
         {
-            m_LevelData = new LevelData()
+            m_LevelData = new LevelData
             {
                 Type = LevelType.Solo,
-                Data = __instance.standardLevelScenesTransitionSetupData.gameplayCoreSceneSetupData
+                Data = __instance._standardLevelScenesTransitionSetupData.gameplayCoreSceneSetupData
             };
 
             Logic.FireLevelStarted(m_LevelData);
 
-            __instance.standardLevelScenesTransitionSetupData.didFinishEvent -= OnDidFinishEvent;
-            __instance.standardLevelScenesTransitionSetupData.didFinishEvent += OnDidFinishEvent;
+            __instance._standardLevelScenesTransitionSetupData.didFinishEvent -= OnDidFinishEvent;
+            __instance._standardLevelScenesTransitionSetupData.didFinishEvent += OnDidFinishEvent;
         }
 
         ////////////////////////////////////////////////////////////////////////////
@@ -52,12 +52,19 @@ namespace CP_SDK_BS.Game.Patches
         /// </summary>
         /// <param name="p_Transition">Transition data</param>
         /// <param name="p_LevelCompletionResult">Completion result</param>
-        private static void OnDidFinishEvent(StandardLevelScenesTransitionSetupDataSO p_Transition, LevelCompletionResults p_LevelCompletionResult)
+        private static void OnDidFinishEvent(
+            StandardLevelScenesTransitionSetupData p_Transition,
+            LevelCompletionResults                 p_LevelCompletionResult)
         {
             if (m_LevelData == null)
                 return;
 
-            Logic.FireLevelEnded(new LevelCompletionData() { Type = LevelType.Solo, Data = m_LevelData.Data, Results = p_LevelCompletionResult });
+            Logic.FireLevelEnded(new LevelCompletionData
+            {
+                Type    = LevelType.Solo,
+                Data    = m_LevelData.Data,
+                Results = p_LevelCompletionResult
+            });
             m_LevelData = null;
         }
     }

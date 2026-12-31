@@ -1,8 +1,8 @@
-﻿using CP_SDK;
-using CP_SDK.Unity;
-using CP_SDK_WebSocketSharp;
-using System;
+﻿using System;
 using System.Threading;
+using CP_SDK;
+using CP_SDK.Unity;
+using OculusStudios.Platform.Core;
 using UnityEngine;
 
 namespace CP_SDK_BS.Game
@@ -15,11 +15,12 @@ namespace CP_SDK_BS.Game
         /// <summary>
         /// User ID cache
         /// </summary>
-        private static string m_UserID = null;
+        private static string m_UserID;
+
         /// <summary>
         /// User name cache
         /// </summary>
-        private static string m_UserName = null;
+        private static string m_UserName;
 
         ////////////////////////////////////////////////////////////////////////////
         ////////////////////////////////////////////////////////////////////////////
@@ -37,7 +38,7 @@ namespace CP_SDK_BS.Game
                 FetchPlatformInfos();
             else
             {
-                var isReady = false;
+                bool isReady = false;
                 MTMainThreadInvoker.Enqueue(() =>
                 {
                     FetchPlatformInfos();
@@ -50,6 +51,7 @@ namespace CP_SDK_BS.Game
 
             return m_UserID;
         }
+
         /// <summary>
         /// Get User Name
         /// </summary>
@@ -63,7 +65,7 @@ namespace CP_SDK_BS.Game
                 FetchPlatformInfos();
             else
             {
-                var isReady = false;
+                bool isReady = false;
                 MTMainThreadInvoker.Enqueue(() =>
                 {
                     FetchPlatformInfos();
@@ -87,11 +89,12 @@ namespace CP_SDK_BS.Game
         {
             try
             {
-                var l_PlatformLeaderboardsModels = Resources.FindObjectsOfTypeAll<PlatformLeaderboardsModel>();
+                PlatformLeaderboardsModel[] l_PlatformLeaderboardsModels =
+                    Resources.FindObjectsOfTypeAll<PlatformLeaderboardsModel>();
 
-                foreach (var l_Current in l_PlatformLeaderboardsModels)
+                foreach (PlatformLeaderboardsModel l_Current in l_PlatformLeaderboardsModels)
                 {
-                    var l_PlatformUserModel = l_Current._platform;
+                    IPlatform l_PlatformUserModel = l_Current._platform;
                     if (l_PlatformUserModel == null)
                         continue;
 
@@ -99,16 +102,16 @@ namespace CP_SDK_BS.Game
 
                     if (l_Current.playerId != 0)
                     {
-                        m_UserID = l_Current.playerId.ToString();
+                        m_UserID   = l_Current.playerId.ToString();
                         m_UserName = l_Current._platform.user.displayName;
                         return;
                     }
                 }
             }
-            catch (System.Exception l_Exception)
+            catch (Exception l_Exception)
             {
-                CP_SDK.ChatPlexSDK.Logger.Error("[CP_SDK_BS.Game][UserPlatform] Unable to find user platform informations");
-                CP_SDK.ChatPlexSDK.Logger.Error(l_Exception);
+                ChatPlexSDK.Logger.Error("[CP_SDK_BS.Game][UserPlatform] Unable to find user platform informations");
+                ChatPlexSDK.Logger.Error(l_Exception);
             }
         }
     }
